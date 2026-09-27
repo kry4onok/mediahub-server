@@ -18,6 +18,9 @@ dependencies {
     implementation(project(":features:identity"))
     implementation(project(":features:catalog"))
     implementation(project(":features:library"))
+    implementation(project(":integrations:anilist"))
+    implementation(project(":integrations:tmdb"))
+    implementation(project(":integrations:musicbrainz"))
 
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.netty)
@@ -34,4 +37,3 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
 }
-

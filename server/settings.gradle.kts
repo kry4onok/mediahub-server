@@ -24,4 +24,7 @@ include(
     ":features:identity",
     ":features:catalog",
     ":features:library",
+    ":integrations:anilist",
+    ":integrations:tmdb",
+    ":integrations:musicbrainz",
 )

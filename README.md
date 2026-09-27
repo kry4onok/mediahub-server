@@ -133,10 +133,14 @@ MediaHub Server развивается как модульный монолит:
 server/
 ├── app/                  # запуск Ktor и сборка приложения
 ├── core/                 # общие технические типы
-└── features/
+├── features/
     ├── identity/         # пользователи и авторизация
     ├── catalog/          # контент и внешние рейтинги
     └── library/          # коллекция, прогресс и личные оценки
+└── integrations/
+    ├── anilist/          # аниме
+    ├── tmdb/             # фильмы и сериалы
+    └── musicbrainz/      # музыкальные альбомы
 ```
 
 | Модуль | Ответственность |
@@ -146,6 +150,7 @@ server/
 | `identity` | Пользователи, профиль и авторизация |
 | `catalog` | Каталог, поиск, метаданные и внешние рейтинги |
 | `library` | Личная коллекция, статусы, прогресс и оценки |
+| `integrations:*` | Адаптеры внешних API для каталога |
 
 ```mermaid
 flowchart TB
@@ -154,8 +159,11 @@ flowchart TB
     CATALOG[catalog]
     LIBRARY[library]
     CORE[core]
+    ANILIST[integrations:anilist]
+    TMDB[integrations:tmdb]
+    MUSIC[integrations:musicbrainz]
     DB[(База данных)]
-    PROVIDERS[Внешние media API]
+    PROVIDERS[Внешние API]
 
     APP --> IDENTITY
     APP --> CATALOG
@@ -163,10 +171,18 @@ flowchart TB
     IDENTITY --> CORE
     CATALOG --> CORE
     LIBRARY --> CORE
+    APP --> ANILIST
+    APP --> TMDB
+    APP --> MUSIC
+    ANILIST --> CATALOG
+    TMDB --> CATALOG
+    MUSIC --> CATALOG
     IDENTITY -.-> DB
     CATALOG -.-> DB
     LIBRARY -.-> DB
-    CATALOG -.-> PROVIDERS
+    ANILIST -.-> PROVIDERS
+    TMDB -.-> PROVIDERS
+    MUSIC -.-> PROVIDERS
 ```
 
 Функциональные модули не зависят друг от друга напрямую. `app` связывает их и
@@ -211,7 +227,8 @@ cd server
 
 - многомодульная Gradle-сборка;
 - запускаемый Ktor-сервер;
-- модули `app`, `core`, `identity`, `catalog` и `library`;
+- функциональные модули `identity`, `catalog` и `library`;
+- интеграционные модули `anilist`, `tmdb` и `musicbrainz`;
 - health endpoints и тест запуска приложения.
 
 Следующие этапы:
