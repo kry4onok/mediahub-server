@@ -1,8 +1,8 @@
 # MediaHub Server
 
 MediaHub Server — backend пет-проекта на Kotlin и Ktor для ведения единой
-медиатеки. Он объединяет фильмы, сериалы, аниме и музыкальные альбомы в одном
-профиле, хранит прогресс пользователя и показывает личные и внешние рейтинги.
+медиатеки. Он объединяет фильмы, сериалы и аниме в одном профиле, хранит
+прогресс пользователя и показывает личные и внешние рейтинги.
 
 Этот репозиторий содержит только серверную часть MediaHub: REST API,
 бизнес-логику, работу с данными и интеграции с внешними сервисами.
@@ -18,175 +18,189 @@ MediaHub собирает их в одном месте и помогает от
 - как контент оценили другие пользователи;
 - какую оценку поставил я сам.
 
-MediaHub не хранит и не воспроизводит видео или музыку. Это персональный каталог
-и трекер прогресса.
+MediaHub не хранит и не воспроизводит видео. Это персональный каталог и трекер
+прогресса.
 
 ## Возможности
 
 - регистрация, авторизация и профиль пользователя;
-- поиск фильмов, сериалов, аниме и музыкальных альбомов;
+- поиск фильмов, сериалов и аниме;
 - просмотр карточек контента и внешних рейтингов;
 - добавление контента в личную медиатеку;
 - статусы `PLANNED`, `IN_PROGRESS`, `ON_HOLD`, `COMPLETED` и `DROPPED`;
-- отслеживание просмотренных эпизодов или прослушанных треков;
+- отслеживание просмотренных эпизодов;
 - личные оценки по шкале от 1 до 10;
 - фильтрация коллекции по типу, статусу и рейтингу.
 
 ### Пользовательские сценарии
 
+Актёры обозначают не разных людей, а состояние доступа одного человека. До
+авторизации он выступает как гость, после входа — как пользователь.
+Администратор дополнительно имеет обычные пользовательские возможности.
+
+На диаграмме показаны цели актёров, а не каждый отдельный endpoint. Например,
+внешние рейтинги являются частью карточки контента, поэтому не вынесены в
+отдельный обязательный сценарий.
+
 ```mermaid
 flowchart LR
-    Guest([Гость])
-    User([Пользователь])
+    Guest([Неавторизованный посетитель])
+    User([Авторизованный пользователь])
     Admin([Администратор])
 
     subgraph MediaHub[MediaHub Server]
         direction TB
 
-        subgraph Account[Аккаунт]
-            Register([Зарегистрироваться])
-            Login([Войти в систему])
-            EditProfile([Редактировать профиль])
+        subgraph Public[Публичная часть]
+            Account([Зарегистрироваться или войти])
+            Browse([Искать и просматривать контент])
         end
 
-        subgraph Catalog[Каталог]
-            Search([Искать контент])
-            ViewCard([Просматривать карточку])
-            ViewRatings([Смотреть внешние рейтинги])
+        subgraph Personal[Личная часть]
+            Profile([Управлять профилем])
+            Library([Управлять личной медиатекой])
         end
 
-        subgraph Library[Личная медиатека]
-            ViewLibrary([Просматривать коллекцию])
-            AddMedia([Добавлять контент])
-            RemoveMedia([Удалять контент])
-            ChangeStatus([Изменять статус])
-            TrackProgress([Обновлять прогресс])
-            RateMedia([Ставить личную оценку])
-            FilterLibrary([Фильтровать коллекцию])
-        end
-
-        subgraph Administration[Администрирование]
-            ViewUsers([Просматривать пользователей])
-            ModerateCatalog([Скрывать ошибки и дубликаты])
-            RefreshMetadata([Обновлять метаданные])
-            MonitorProviders([Контролировать интеграции])
-        end
+        Administration([Администрировать систему])
     end
 
-    Guest --> Register
-    Guest --> Login
-    Guest --> Search
-    Guest --> ViewCard
-    Guest --> ViewRatings
+    Guest --> Account
+    Guest --> Browse
 
-    User --> EditProfile
-    User --> Search
-    User --> ViewCard
-    User --> ViewRatings
-    User --> ViewLibrary
-    User --> AddMedia
-    User --> RemoveMedia
-    User --> ChangeStatus
-    User --> TrackProgress
-    User --> RateMedia
-    User --> FilterLibrary
+    User --> Browse
+    User --> Profile
+    User --> Library
 
-    Admin --> ViewUsers
-    Admin --> ModerateCatalog
-    Admin --> RefreshMetadata
-    Admin --> MonitorProviders
-
-    ViewCard -. включает .-> ViewRatings
-    AddMedia -. требует .-> ViewCard
-    RemoveMedia -. требует .-> ViewLibrary
-    ChangeStatus -. требует .-> ViewLibrary
-    TrackProgress -. требует .-> ViewLibrary
-    RateMedia -. требует .-> ViewLibrary
-    FilterLibrary -. расширяет .-> ViewLibrary
+    Admin --> Administration
+    Admin -. имеет права .-> User
 ```
 
 ## Основная бизнес-логика
 
 - один объект добавляется в коллекцию пользователя только один раз;
 - новый элемент получает статус `PLANNED` и нулевой прогресс;
-- прогресс находится в пределах от `0` до общего количества эпизодов или
-  треков;
+- прогресс находится в пределах от `0` до общего количества эпизодов;
 - после начала просмотра статус автоматически меняется на `IN_PROGRESS`;
 - при достижении максимального прогресса устанавливается `COMPLETED`;
 - личная оценка принадлежит конкретному пользователю и не изменяет внешний
   рейтинг;
-- при недоступности внешнего API сохраняется последнее успешно полученное
-  значение;
 - пользователь управляет только собственной коллекцией.
 
-Основные сущности проекта: `User`, `MediaItem`, `UserLibraryEntry`,
-`ExternalRating` и `ExternalReference`.
+Основные сущности реализованного MVP: `User`, `MediaItem` и `LibraryEntry`.
 
 ## Архитектура
 
 MediaHub Server развивается как модульный монолит: приложение запускается одним
-процессом, но каждая бизнес-возможность находится в отдельном Gradle-модуле.
-Такие границы упрощают разработку сейчас и позволяют позднее выделить части
-системы в самостоятельные микросервисы.
+процессом, а крупные бизнес-возможности изолированы в Gradle-модулях. Граница
+модуля выбирается по бизнес-ответственности, а не по количеству классов или
+внешних API.
 
 ```text
 server/
 ├── app/                  # запуск Ktor и сборка приложения
-├── core/                 # общие технические типы
 ├── features/
-    ├── identity/         # пользователи и авторизация
-    ├── catalog/          # контент и внешние рейтинги
-    └── library/          # коллекция, прогресс и личные оценки
+│   ├── identity/         # пользователи и авторизация
+│   ├── catalog/          # модель каталога, поиск и рейтинги
+│   └── library/          # коллекция, прогресс и личные оценки
 └── integrations/
-    ├── anilist/          # аниме
-    ├── tmdb/             # фильмы и сериалы
-    └── musicbrainz/      # музыкальные альбомы
+    ├── anilist/          # адаптер AniList
+    └── tmdb/             # адаптер TMDB
 ```
 
 | Модуль | Ответственность |
 |---|---|
 | `app` | Запуск сервера, конфигурация Ktor и подключение модулей |
-| `core` | Общие ошибки и технические типы |
 | `identity` | Пользователи, профиль и авторизация |
-| `catalog` | Каталог, поиск, метаданные и внешние рейтинги |
+| `catalog` | Единая модель контента, поиск, метаданные, рейтинги и порт `MediaProvider` |
 | `library` | Личная коллекция, статусы, прогресс и оценки |
-| `integrations:*` | Адаптеры внешних API для каталога |
+| `integrations:anilist` | HTTP-клиент, DTO и маппинг данных AniList |
+| `integrations:tmdb` | HTTP-клиент, DTO и маппинг данных TMDB |
 
 ```mermaid
 flowchart TB
-    APP[app<br/>Ktor REST API]
-    IDENTITY[identity]
-    CATALOG[catalog]
-    LIBRARY[library]
-    CORE[core]
-    ANILIST[integrations:anilist]
-    TMDB[integrations:tmdb]
-    MUSIC[integrations:musicbrainz]
-    DB[(База данных)]
-    PROVIDERS[Внешние API]
+    APP[app<br/>Ktor REST API и точка композиции]
+
+    IDENTITY[identity<br/>аккаунты и авторизация]
+    CATALOG[catalog<br/>единая модель контента]
+    LIBRARY[library<br/>личная медиатека]
+
+    ANILIST[integrations:anilist<br/>адаптер AniList]
+    TMDB[integrations:tmdb<br/>адаптер TMDB]
+
+    IDENTITY_DB[(Identity DB / schema)]
+    CATALOG_DB[(Catalog DB / schema)]
+    LIBRARY_DB[(Library DB / schema)]
+
+    ANILIST_API[AniList API]
+    TMDB_API[TMDB API]
 
     APP --> IDENTITY
     APP --> CATALOG
     APP --> LIBRARY
-    IDENTITY --> CORE
-    CATALOG --> CORE
-    LIBRARY --> CORE
     APP --> ANILIST
     APP --> TMDB
-    APP --> MUSIC
-    ANILIST --> CATALOG
-    TMDB --> CATALOG
-    MUSIC --> CATALOG
-    IDENTITY -.-> DB
-    CATALOG -.-> DB
-    LIBRARY -.-> DB
-    ANILIST -.-> PROVIDERS
-    TMDB -.-> PROVIDERS
-    MUSIC -.-> PROVIDERS
+
+    ANILIST -. реализует MediaProvider .-> CATALOG
+    TMDB -. реализует MediaProvider .-> CATALOG
+
+    IDENTITY --> IDENTITY_DB
+    CATALOG --> CATALOG_DB
+    LIBRARY --> LIBRARY_DB
+
+    ANILIST --> ANILIST_API
+    TMDB --> TMDB_API
 ```
 
-Функциональные модули не зависят друг от друга напрямую. `app` связывает их и
-выступает точкой композиции зависимостей.
+Сначала хранилища могут быть отдельными схемами одного экземпляра PostgreSQL,
+но каждый модуль владеет только своими таблицами и миграциями. При переходе к
+микросервисам схемы можно физически разнести без переделки модели владения
+данными.
+
+`catalog` сохраняется как самостоятельный бизнес-модуль. Модули AniList и TMDB
+зарезервированы под адаптеры внешних API: в текущий объём лабораторной работы
+их HTTP-клиенты не входят. Общая модель `MediaItem`, дедупликация и локальный
+поиск уже принадлежат каталогу, поэтому дальнейшее подключение провайдеров не
+потребует переносить бизнес-логику в интеграционные модули.
+
+Каждый функциональный модуль строится как вертикальный срез и содержит свои
+входные адаптеры. Поэтому REST-маршруты остаются рядом с соответствующей
+бизнес-возможностью, но не содержат бизнес-правил и не работают с базой данных
+напрямую:
+
+```text
+features/library/
+└── src/main/kotlin/.../library/
+    ├── api/              # Ktor routes, HTTP DTO и преобразование ошибок
+    ├── application/      # пользовательские сценарии
+    ├── domain/           # сущности и бизнес-правила без Ktor и SQL
+    ├── port/             # интерфейсы репозиториев и внешних компонентов
+    └── infrastructure/   # реализации портов, специфичные для технологии
+```
+
+Зависимости внутри функционального модуля направлены к бизнес-ядру:
+
+```text
+api ──────────> application ──────────> domain
+                       │                    ▲
+                       └──────> port <──────┘
+                                    ▲
+infrastructure ─────────────────────┘
+```
+
+`app` создаёт реализации зависимостей, передаёт их application-сценариям и
+регистрирует маршруты в общем Ktor `routing`. При выделении функционального
+модуля в микросервис его API и инфраструктурные адаптеры переезжают вместе с
+бизнес-ядром; заменять или копировать бизнес-логику при этом не требуется.
+
+Правила границ модулей:
+
+- `identity`, `catalog` и `library` не используют таблицы друг друга;
+- межмодульные ссылки хранятся как идентификаторы (`UserId`, `MediaId`), а не
+  как общие ORM-сущности;
+- внешние модели провайдеров преобразуются в модель каталога внутри адаптеров;
+- `app` остаётся точкой композиции и связывает реализации с интерфейсами;
+- общий модуль создаётся только при появлении небольшого и стабильного shared
+  kernel, а не как папка для любого переиспользуемого кода.
 
 ## Технологии
 
@@ -196,21 +210,136 @@ flowchart TB
 - JDK 21;
 - Kotlinx Serialization;
 - Logback;
-- Ktor Test Host.
+- PostgreSQL 17;
+- JPA 3.2 и Hibernate ORM 7;
+- HikariCP;
+- Flyway;
+- JWT через `java-jwt`;
+- BCrypt;
+- Docker Compose;
+- Ktor Test Host и Testcontainers.
 
 Версии плагинов и библиотек собраны в `gradle/libs.versions.toml`.
 
 ## Запуск
 
-Для работы необходим JDK 21.
+Для работы необходимы JDK 21 и Docker Desktop.
+
+Подготовьте переменные окружения и запустите PostgreSQL, миграции и сервер:
 
 ```bash
 cd server
-./gradlew clean test
+cp .env.example .env
+# Замените DATABASE_PASSWORD и JWT_SECRET в .env.
+docker compose up --build -d
+docker compose ps -a
+```
+
+Контейнер `postgres` должен иметь статус `healthy`, а одноразовый контейнер
+`flyway` — завершиться со статусом `Exited (0)`. Контейнер `server` должен быть
+в состоянии `Up`. Данные PostgreSQL сохраняются в именованном Docker volume
+между перезапусками. API доступен на `http://localhost:8080`.
+
+Откройте [Swagger UI](http://localhost:8080/swagger) в браузере. Адрес
+`http://localhost:8080/` перенаправляет на эту страницу. В Swagger раскройте
+нужную ручку, нажмите **Try it out**, заполните запрос и нажмите **Execute**.
+Для защищённых ручек сначала выполните `POST /api/v1/identity/login`, скопируйте
+`accessToken` из ответа и вставьте его в кнопку **Authorize**.
+
+Для локальной разработки сервер можно запускать через Gradle, оставив в Docker
+только базу и Flyway:
+
+```bash
+set -a
+source .env
+set +a
+docker compose up -d postgres flyway
+./gradlew test
 ./gradlew :app:run
 ```
 
-После запуска сервер доступен по адресу `http://localhost:8080`.
+Тесты репозиториев используют Testcontainers и требуют запущенный Docker.
+
+## REST API
+
+Описание ручек находится в
+`server/app/src/main/resources/openapi/documentation.yaml` и показывается в
+Swagger UI. Его нужно обновлять при изменении API.
+
+Все тела запросов и ответов используют JSON. Защищённые endpoints принимают
+заголовок `Authorization: Bearer <accessToken>`.
+
+| Метод | Endpoint | Доступ | Назначение |
+|---|---|---|---|
+| `GET` | `/health` | публичный | Проверка сервера |
+| `GET` | `/api/v1/identity/health` | публичный | Проверка модуля identity |
+| `POST` | `/api/v1/identity/register` | публичный | Регистрация |
+| `POST` | `/api/v1/identity/login` | публичный | Вход и получение JWT |
+| `GET` | `/api/v1/identity/me` | JWT | Текущий профиль |
+| `PATCH` | `/api/v1/identity/me` | JWT | Изменение отображаемого имени |
+| `GET` | `/api/v1/catalog/health` | публичный | Проверка каталога |
+| `GET` | `/api/v1/catalog/items` | публичный | Поиск и фильтрация каталога |
+| `GET` | `/api/v1/catalog/items/{id}` | публичный | Карточка контента |
+| `POST` | `/api/v1/catalog/items` | JWT | Добавление нормализованной записи каталога |
+| `GET` | `/api/v1/library/health` | публичный | Проверка медиатеки |
+| `GET` | `/api/v1/library/items` | JWT | Личная медиатека с фильтрами |
+| `POST` | `/api/v1/library/items` | JWT | Добавление контента в медиатеку |
+| `PATCH` | `/api/v1/library/items/{id}` | JWT | Статус, прогресс или личная оценка |
+| `DELETE` | `/api/v1/library/items/{id}` | JWT | Удаление из медиатеки |
+
+Параметры поиска каталога: `type`, `query`, `limit`, `offset`. Параметры
+медиатеки: `status`, `minimumRating`, `limit`, `offset`. `limit` находится в
+диапазоне `1..100`.
+
+Пример регистрации:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/identity/register \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "email": "user@example.com",
+    "password": "StrongPass123",
+    "displayName": "Alex"
+  }'
+```
+
+Пример входа:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/identity/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"user@example.com","password":"StrongPass123"}'
+```
+
+`PATCH /api/v1/library/items/{id}` требует поле `version` из последнего ответа.
+Это optimistic locking: если два клиента одновременно изменят одну запись,
+устаревший запрос получит `409 Conflict`, а не затрёт более новые данные.
+
+Ошибки имеют единый формат:
+
+```json
+{
+  "code": "invalid_library_entry",
+  "message": "Progress must be between 0 and 12"
+}
+```
+
+API возвращает `201` при создании, `204` при удалении, `400` для невалидных
+данных, `401` при отсутствии/ошибке JWT, `404` для отсутствующих ресурсов,
+`409` для дубликатов и конкурентных изменений, `500` для непредвиденной ошибки.
+
+## База данных и транзакции
+
+Flyway последовательно создаёт три схемы одного PostgreSQL:
+
+- `identity.users` — аккаунты и BCrypt-хеши паролей;
+- `catalog.media_items` — нормализованные записи TMDB/AniList;
+- `library.library_items` — пользовательские статусы, прогресс и оценки.
+
+Каждая операция записи JPA выполняется в транзакции. Уникальные ограничения БД
+защищают email, внешний идентификатор контента и пару пользователь–контент даже
+при конкурентных запросах. Поле `version` и `@Version` защищают обновления
+медиатеки от lost update.
 
 Проверить состояние модулей можно через следующие endpoints:
 
@@ -221,20 +350,26 @@ cd server
 | `GET` | `/api/v1/catalog/health` |
 | `GET` | `/api/v1/library/health` |
 
-## Текущее состояние
+## Реализованный объём лабораторной работы
 
 Уже настроены:
 
 - многомодульная Gradle-сборка;
 - запускаемый Ktor-сервер;
 - функциональные модули `identity`, `catalog` и `library`;
-- интеграционные модули `anilist`, `tmdb` и `musicbrainz`;
-- health endpoints и тест запуска приложения.
+- интеграционные модули `anilist` и `tmdb`;
+- регистрация, вход по BCrypt-паролю, JWT и редактирование профиля;
+- локальный каталог с валидацией, дедупликацией, поиском и пагинацией;
+- личная медиатека со статусами, прогрессом, оценками и фильтрами;
+- автоматические переходы `PLANNED → IN_PROGRESS → COMPLETED`;
+- PostgreSQL, три Flyway-миграции, Hibernate/JPA и HikariCP;
+- транзакции, ограничения целостности и optimistic locking;
+- единая обработка ошибок и осмысленные HTTP-статусы;
+- конфигурация через переменные окружения и контролируемое логирование;
+- полный запуск через Docker Compose;
+- unit-тесты бизнес-сценариев и интеграционные тесты JPA-репозиториев через
+  Testcontainers.
 
-Следующие этапы:
-
-- реализовать регистрацию и авторизацию;
-- подключить базу данных и миграции;
-- добавить API каталога и личной медиатеки;
-- подключить внешние источники метаданных и рейтингов;
-- покрыть бизнес-сценарии тестами.
+Подключение реальных HTTP-клиентов AniList и TMDB остаётся следующим этапом и
+намеренно не заменено заглушками в production-коде: лабораторный MVP уже
+содержит законченный сценарий от аккаунта до сохранённого прогресса в медиатеке.

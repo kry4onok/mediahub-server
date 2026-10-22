@@ -14,13 +14,11 @@ application {
 }
 
 dependencies {
-    implementation(project(":core"))
     implementation(project(":features:identity"))
     implementation(project(":features:catalog"))
     implementation(project(":features:library"))
     implementation(project(":integrations:anilist"))
     implementation(project(":integrations:tmdb"))
-    implementation(project(":integrations:musicbrainz"))
 
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.netty)
@@ -28,6 +26,13 @@ dependencies {
     implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.ktor.server.call.logging)
     implementation(libs.ktor.server.status.pages)
+    implementation(libs.ktor.server.auth)
+    implementation(libs.ktor.server.auth.jwt)
+    implementation(libs.ktor.server.swagger)
+    implementation(libs.hikari.cp)
+    implementation(libs.jakarta.persistence.api)
+    implementation(libs.java.jwt)
+    runtimeOnly(libs.postgresql)
     runtimeOnly(libs.logback.classic)
 
     testImplementation(kotlin("test"))

@@ -20,11 +20,9 @@ rootProject.name = "mediahub-server"
 
 include(
     ":app",
-    ":core",
     ":features:identity",
     ":features:catalog",
     ":features:library",
     ":integrations:anilist",
     ":integrations:tmdb",
-    ":integrations:musicbrainz",
 )

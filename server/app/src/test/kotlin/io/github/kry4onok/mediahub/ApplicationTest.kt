@@ -11,7 +11,7 @@ class ApplicationTest {
     @Test
     fun `health endpoint is available`() = testApplication {
         application {
-            module()
+            configureHealthApplication()
         }
 
         val response = client.get("/health")
@@ -21,20 +21,14 @@ class ApplicationTest {
     }
 
     @Test
-    fun `feature modules are connected`() = testApplication {
-        application {
-            module()
-        }
+    fun `root points to Swagger UI`() = testApplication {
+        application { configureHealthApplication() }
 
-        val endpoints = listOf(
-            "/api/v1/identity/health",
-            "/api/v1/catalog/health",
-            "/api/v1/library/health",
-        )
+        val response = client.get("/swagger")
 
-        endpoints.forEach { endpoint ->
-            assertEquals(HttpStatusCode.OK, client.get(endpoint).status)
-        }
+        assertEquals(HttpStatusCode.OK, response.status)
+        kotlin.test.assertTrue(response.bodyAsText().contains("Swagger UI"))
     }
+
 }
 

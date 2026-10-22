@@ -8,7 +8,6 @@ kotlin {
 }
 
 dependencies {
-    implementation(project(":core"))
     implementation(project(":features:catalog"))
 
     implementation(libs.ktor.client.core)
