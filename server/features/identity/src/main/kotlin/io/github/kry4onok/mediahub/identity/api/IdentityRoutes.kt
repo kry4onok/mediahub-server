@@ -8,8 +8,8 @@ import io.github.kry4onok.mediahub.identity.domain.User
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.authenticate
-import io.ktor.server.auth.principal
 import io.ktor.server.auth.jwt.JWTPrincipal
+import io.ktor.server.auth.principal
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
@@ -34,11 +34,12 @@ fun Route.identityRoutes(
 
         post("/register") {
             val request = call.receive<RegisterUserRequest>()
-            val user = registerUser.register(
-                email = request.email,
-                password = request.password,
-                displayName = request.displayName,
-            )
+            val user =
+                registerUser.register(
+                    email = request.email,
+                    password = request.password,
+                    displayName = request.displayName,
+                )
             call.respond(HttpStatusCode.Created, user.toResponse())
         }
 
@@ -62,10 +63,11 @@ fun Route.identityRoutes(
 
             patch("/me") {
                 val request = call.receive<UpdateProfileRequest>()
-                val user = updateUserProfile.updateDisplayName(
-                    userId = call.authenticatedUserId(),
-                    displayName = request.displayName,
-                )
+                val user =
+                    updateUserProfile.updateDisplayName(
+                        userId = call.authenticatedUserId(),
+                        displayName = request.displayName,
+                    )
                 call.respond(user.toResponse())
             }
         }
@@ -73,17 +75,19 @@ fun Route.identityRoutes(
 }
 
 private fun ApplicationCall.authenticatedUserId(): UUID {
-    val subject = principal<JWTPrincipal>()?.payload?.subject
-        ?: error("JWT principal has no subject")
+    val subject =
+        principal<JWTPrincipal>()?.payload?.subject
+            ?: error("JWT principal has no subject")
     return UUID.fromString(subject)
 }
 
-private fun User.toResponse(): UserResponse = UserResponse(
-    id = id.toString(),
-    email = email,
-    displayName = displayName,
-    createdAt = createdAt.toString(),
-)
+private fun User.toResponse(): UserResponse =
+    UserResponse(
+        id = id.toString(),
+        email = email,
+        displayName = displayName,
+        createdAt = createdAt.toString(),
+    )
 
 @Serializable
 private data class RegisterUserRequest(

@@ -8,6 +8,5 @@ import java.util.UUID
 class GetUserProfile(
     private val userRepository: UserRepository,
 ) {
-    suspend fun get(userId: UUID): User =
-        userRepository.findById(userId) ?: throw UserNotFoundException()
+    suspend fun get(userId: UUID): User = userRepository.findById(userId) ?: throw UserNotFoundException()
 }

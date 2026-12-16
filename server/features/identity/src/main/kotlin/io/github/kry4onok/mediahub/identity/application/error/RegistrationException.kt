@@ -8,8 +8,7 @@ class EmailAlreadyExistsException(
     email: String,
 ) : IdentityException("Email already exists: $email")
 
-class InvalidEmailException :
-    IdentityException("Invalid email")
+class InvalidEmailException : IdentityException("Invalid email")
 
 class InvalidPasswordException(
     reason: String,
@@ -19,8 +18,6 @@ class InvalidDisplayNameException(
     reason: String,
 ) : IdentityException(reason)
 
-class InvalidCredentialsException :
-    IdentityException("Invalid email or password")
+class InvalidCredentialsException : IdentityException("Invalid email or password")
 
-class UserNotFoundException :
-    IdentityException("User not found")
+class UserNotFoundException : IdentityException("User not found")

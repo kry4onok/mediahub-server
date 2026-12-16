@@ -12,10 +12,14 @@ class LoginUser(
     private val passwordHasher: PasswordHasher,
     private val accessTokenIssuer: AccessTokenIssuer,
 ) {
-    suspend fun login(email: String, password: String): LoginResult {
+    suspend fun login(
+        email: String,
+        password: String,
+    ): LoginResult {
         val normalizedEmail = email.trim().lowercase()
-        val user = userRepository.findByEmail(normalizedEmail)
-            ?: throw InvalidCredentialsException()
+        val user =
+            userRepository.findByEmail(normalizedEmail)
+                ?: throw InvalidCredentialsException()
 
         if (!passwordHasher.matches(password, user.passwordHash)) {
             throw InvalidCredentialsException()

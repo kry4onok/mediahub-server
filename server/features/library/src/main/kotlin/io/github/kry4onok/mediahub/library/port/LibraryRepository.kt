@@ -5,8 +5,15 @@ import io.github.kry4onok.mediahub.library.domain.LibraryStatus
 import java.util.UUID
 
 interface LibraryRepository {
-    suspend fun findByIdForUser(id: UUID, userId: UUID): LibraryEntry?
-    suspend fun findByUserAndMedia(userId: UUID, mediaId: UUID): LibraryEntry?
+    suspend fun findByIdForUser(
+        id: UUID,
+        userId: UUID,
+    ): LibraryEntry?
+
+    suspend fun findByUserAndMedia(
+        userId: UUID,
+        mediaId: UUID,
+    ): LibraryEntry?
 
     suspend fun findAllForUser(
         userId: UUID,
@@ -17,8 +24,13 @@ interface LibraryRepository {
     ): List<LibraryEntry>
 
     suspend fun create(entry: LibraryEntry): LibraryEntry
+
     suspend fun update(entry: LibraryEntry): LibraryEntry
-    suspend fun delete(id: UUID, userId: UUID): Boolean
+
+    suspend fun delete(
+        id: UUID,
+        userId: UUID,
+    ): Boolean
 }
 
 class LibraryEntryConflictException(

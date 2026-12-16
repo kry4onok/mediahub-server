@@ -8,7 +8,6 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class BCryptPasswordHasherTest {
-
     private val passwordHasher = BCryptPasswordHasher(cost = TEST_COST)
 
     @Test
@@ -69,6 +68,14 @@ class BCryptPasswordHasherTest {
             BCryptPasswordHasher(cost = 3)
         }
     }
+
+    @Test
+    fun `oversized login password is rejected without server error`() =
+        runBlocking {
+            val hash = passwordHasher.hash("a".repeat(72))
+            assertFalse(passwordHasher.matches("a".repeat(73), hash))
+            assertFalse(passwordHasher.matches("я".repeat(37), hash))
+        }
 
     private companion object {
         const val TEST_COST = 4

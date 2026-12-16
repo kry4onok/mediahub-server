@@ -4,7 +4,13 @@ import java.util.UUID
 
 interface UserRepository {
     suspend fun findByEmail(email: String): User?
+
     suspend fun findById(id: UUID): User?
+
     suspend fun create(user: User): User
-    suspend fun updateDisplayName(id: UUID, displayName: String): User?
+
+    suspend fun updateDisplayName(
+        id: UUID,
+        displayName: String,
+    ): User?
 }

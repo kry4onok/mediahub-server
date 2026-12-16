@@ -1,6 +1,6 @@
 package io.github.kry4onok.mediahub.identity.domain
-import java.util.UUID
 import java.time.Instant
+import java.util.UUID
 
 data class User(
     val id: UUID,
@@ -9,7 +9,5 @@ data class User(
     val passwordHash: String,
     val createdAt: Instant,
 ) {
-    override fun toString(): String {
-        return "User(id='$id', email='$email', displayName='$displayName')"
-    }
+    override fun toString(): String = "User(id='$id', email='$email', displayName='$displayName')"
 }

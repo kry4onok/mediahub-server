@@ -1,0 +1,18 @@
+syntax = "proto3";
+package mediahub.v1;
+option java_package = "io.github.kry4onok.mediahub.contracts.v1";
+option java_multiple_files = true;
+
+service IdentityService {
+  rpc GetUser (GetUserRequest) returns (UserSummary);
+}
+service CatalogService {
+  rpc GetMedia (GetMediaRequest) returns (MediaSummary);
+}
+message GetUserRequest { string id = 1; }
+message UserSummary { string id = 1; }
+message GetMediaRequest { string id = 1; }
+message MediaSummary {
+  string id = 1;
+  int32 total_units = 2;
+}

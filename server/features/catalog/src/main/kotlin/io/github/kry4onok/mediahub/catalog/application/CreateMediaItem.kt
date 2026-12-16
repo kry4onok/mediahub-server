@@ -45,16 +45,17 @@ class CreateMediaItem(
             throw MediaAlreadyExistsException()
         }
 
-        val item = MediaItem(
-            id = generateId(),
-            provider = provider,
-            externalId = normalizedExternalId,
-            type = type,
-            title = normalizedTitle,
-            totalUnits = totalUnits,
-            externalRating = externalRating,
-            createdAt = clock.instant(),
-        )
+        val item =
+            MediaItem(
+                id = generateId(),
+                provider = provider,
+                externalId = normalizedExternalId,
+                type = type,
+                title = normalizedTitle,
+                totalUnits = totalUnits,
+                externalRating = externalRating,
+                createdAt = clock.instant(),
+            )
 
         return try {
             mediaRepository.create(item)

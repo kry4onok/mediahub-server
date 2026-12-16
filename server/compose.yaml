@@ -1,67 +1,142 @@
+name: mediahub
+
+x-runtime: &runtime
+  restart: unless-stopped
+  stop_grace_period: 30s
+  mem_limit: 768m
+  healthcheck:
+    test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/health/ready"]
+    interval: 5s
+    timeout: 3s
+    retries: 20
+    start_period: 30s
+
+x-environment: &environment
+  PORT: 8080
+  GRPC_PORT: 50051
+  JWT_SECRET: ${JWT_SECRET:?Run scripts/init-env.sh}
+  JWT_ISSUER: mediahub
+  JWT_AUDIENCE: mediahub-users
+  SERVICE_TOKEN: ${SERVICE_TOKEN:?Run scripts/init-env.sh}
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+
 services:
   postgres:
     image: postgres:17.11-alpine3.24
     environment:
-      POSTGRES_DB: ${DATABASE_NAME:?DATABASE_NAME must be set}
-      POSTGRES_USER: ${DATABASE_USER:?DATABASE_USER must be set}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?DATABASE_PASSWORD must be set}
-    ports:
-      - "${DATABASE_PORT:-5432}:5432"
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/init-env.sh}
+      IDENTITY_DATABASE_PASSWORD: ${IDENTITY_DATABASE_PASSWORD:?Run scripts/init-env.sh}
+      CATALOG_DATABASE_PASSWORD: ${CATALOG_DATABASE_PASSWORD:?Run scripts/init-env.sh}
+      LIBRARY_DATABASE_PASSWORD: ${LIBRARY_DATABASE_PASSWORD:?Run scripts/init-env.sh}
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - service-databases:/var/lib/postgresql/data
+      - ./docker/postgres/init.sh:/docker-entrypoint-initdb.d/10-services.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-      start_period: 5s
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    stop_grace_period: 30s
+    restart: unless-stopped
 
-  flyway:
-    image: flyway/flyway:13.10.0
-    depends_on:
-      postgres:
-        condition: service_healthy
+  kafka:
+    image: apache/kafka:3.9.2
     environment:
-      FLYWAY_URL: jdbc:postgresql://postgres:5432/${DATABASE_NAME:?DATABASE_NAME must be set}
-      FLYWAY_USER: ${DATABASE_USER:?DATABASE_USER must be set}
-      FLYWAY_PASSWORD: ${DATABASE_PASSWORD:?DATABASE_PASSWORD must be set}
-      FLYWAY_LOCATIONS: filesystem:/flyway/sql/identity,filesystem:/flyway/sql/catalog,filesystem:/flyway/sql/library
-      FLYWAY_CONNECT_RETRIES: 10
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
     volumes:
-      - ./features/identity/src/main/resources/db/migration/identity:/flyway/sql/identity:ro
-      - ./features/catalog/src/main/resources/db/migration/catalog:/flyway/sql/catalog:ro
-      - ./features/library/src/main/resources/db/migration/library:/flyway/sql/library:ro
-    command: migrate
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 15s
+    mem_limit: 1g
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  kafka-init:
+    image: apache/kafka:3.9.2
+    depends_on:
+      kafka: {condition: service_healthy}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic library.entry-changed.v1 --partitions 3 --replication-factor 1 --config retention.ms=604800000
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic library.entry-changed.v1.dlq --partitions 1 --replication-factor 1
     restart: "no"
 
-  server:
-    build:
-      context: .
-      dockerfile: Dockerfile
+  identity:
+    <<: *runtime
+    build: {context: ., dockerfile: services/identity/Dockerfile}
     depends_on:
-      postgres:
-        condition: service_healthy
-      flyway:
-        condition: service_completed_successfully
+      postgres: {condition: service_healthy}
     environment:
-      PORT: 8080
-      DATABASE_URL: jdbc:postgresql://postgres:5432/${DATABASE_NAME:?DATABASE_NAME must be set}
-      DATABASE_USER: ${DATABASE_USER:?DATABASE_USER must be set}
-      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?DATABASE_PASSWORD must be set}
-      DATABASE_MAXIMUM_POOL_SIZE: ${DATABASE_MAXIMUM_POOL_SIZE:-10}
-      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
-      JWT_ISSUER: ${JWT_ISSUER:-mediahub}
-      JWT_AUDIENCE: ${JWT_AUDIENCE:-mediahub-users}
-      JWT_ACCESS_TOKEN_TTL_SECONDS: ${JWT_ACCESS_TOKEN_TTL_SECONDS:-3600}
-    ports:
-      - "${SERVER_PORT:-8080}:8080"
+      <<: *environment
+      DATABASE_URL: jdbc:postgresql://postgres:5432/identity
+      DATABASE_USER: identity
+      DATABASE_PASSWORD: ${IDENTITY_DATABASE_PASSWORD:?Run scripts/init-env.sh}
+
+  catalog:
+    <<: *runtime
+    build: {context: ., dockerfile: services/catalog/Dockerfile}
+    depends_on:
+      postgres: {condition: service_healthy}
+      kafka-init: {condition: service_completed_successfully}
+    environment:
+      <<: *environment
+      DATABASE_URL: jdbc:postgresql://postgres:5432/catalog
+      DATABASE_USER: catalog
+      DATABASE_PASSWORD: ${CATALOG_DATABASE_PASSWORD:?Run scripts/init-env.sh}
+
+  library:
+    <<: *runtime
+    build: {context: ., dockerfile: services/library/Dockerfile}
+    depends_on:
+      postgres: {condition: service_healthy}
+      kafka-init: {condition: service_completed_successfully}
+      identity: {condition: service_healthy}
+      catalog: {condition: service_healthy}
+    environment:
+      <<: *environment
+      DATABASE_URL: jdbc:postgresql://postgres:5432/library
+      DATABASE_USER: library
+      DATABASE_PASSWORD: ${LIBRARY_DATABASE_PASSWORD:?Run scripts/init-env.sh}
+      IDENTITY_GRPC_TARGET: identity:50051
+      CATALOG_GRPC_TARGET: catalog:50051
+
+  edge:
+    image: nginx:1.28-alpine
+    depends_on:
+      identity: {condition: service_healthy}
+      catalog: {condition: service_healthy}
+      library: {condition: service_healthy}
+    ports: ["${SERVER_PORT:-8080}:8080"]
+    volumes:
+      - ./docker/edge/nginx.conf:/etc/nginx/nginx.conf:ro
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O - http://localhost:8080/health | grep -q 'MediaHub server is running'"]
-      interval: 10s
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/health"]
+      interval: 5s
       timeout: 3s
       retries: 5
-      start_period: 15s
+    stop_grace_period: 30s
     restart: unless-stopped
 
 volumes:
-  postgres-data:
+  service-databases:
+  kafka-data:

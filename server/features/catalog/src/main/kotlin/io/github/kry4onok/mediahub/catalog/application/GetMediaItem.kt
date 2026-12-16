@@ -8,6 +8,5 @@ import java.util.UUID
 class GetMediaItem(
     private val mediaRepository: MediaRepository,
 ) {
-    suspend fun get(id: UUID): MediaItem =
-        mediaRepository.findById(id) ?: throw MediaNotFoundException()
+    suspend fun get(id: UUID): MediaItem = mediaRepository.findById(id) ?: throw MediaNotFoundException()
 }

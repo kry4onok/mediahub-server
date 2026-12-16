@@ -10,8 +10,8 @@ import io.github.kry4onok.mediahub.library.domain.LibraryStatus
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.authenticate
-import io.ktor.server.auth.principal
 import io.ktor.server.auth.jwt.JWTPrincipal
+import io.ktor.server.auth.principal
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
@@ -39,42 +39,48 @@ fun Route.libraryRoutes(
             route("/items") {
                 get {
                     val status = call.request.queryParameters["status"]?.toLibraryStatus()
-                    val minimumRating = call.request.queryParameters["minimumRating"]
-                        .toIntParameter("minimumRating", null)
-                    val limit = call.request.queryParameters["limit"]
-                        .toIntParameter("limit", 20)!!
-                    val offset = call.request.queryParameters["offset"]
-                        .toIntParameter("offset", 0)!!
-                    val items = getLibraryEntries.get(
-                        userId = call.authenticatedUserId(),
-                        status = status,
-                        minimumRating = minimumRating,
-                        limit = limit,
-                        offset = offset,
-                    )
+                    val minimumRating =
+                        call.request.queryParameters["minimumRating"]
+                            .toIntParameter("minimumRating", null)
+                    val limit =
+                        call.request.queryParameters["limit"]
+                            .toIntParameter("limit", 20)!!
+                    val offset =
+                        call.request.queryParameters["offset"]
+                            .toIntParameter("offset", 0)!!
+                    val items =
+                        getLibraryEntries.get(
+                            userId = call.authenticatedUserId(),
+                            status = status,
+                            minimumRating = minimumRating,
+                            limit = limit,
+                            offset = offset,
+                        )
                     call.respond(items.map(LibraryEntry::toResponse))
                 }
 
                 post {
                     val request = call.receive<AddLibraryEntryRequest>()
-                    val entry = addLibraryEntry.add(
-                        userId = call.authenticatedUserId(),
-                        mediaId = request.mediaId.toUuid("mediaId"),
-                    )
+                    val entry =
+                        addLibraryEntry.add(
+                            userId = call.authenticatedUserId(),
+                            mediaId = request.mediaId.toUuid("mediaId"),
+                        )
                     call.respond(HttpStatusCode.Created, entry.toResponse())
                 }
 
                 patch("/{id}") {
                     val request = call.receive<UpdateLibraryEntryRequest>()
-                    val entry = updateLibraryEntry.update(
-                        userId = call.authenticatedUserId(),
-                        entryId = call.parameters["id"].toUuid("id"),
-                        status = request.status?.toLibraryStatus(),
-                        progress = request.progress,
-                        rating = request.rating,
-                        clearRating = request.clearRating,
-                        expectedVersion = request.version,
-                    )
+                    val entry =
+                        updateLibraryEntry.update(
+                            userId = call.authenticatedUserId(),
+                            entryId = call.parameters["id"].toUuid("id"),
+                            status = request.status?.toLibraryStatus(),
+                            progress = request.progress,
+                            rating = request.rating,
+                            clearRating = request.clearRating,
+                            expectedVersion = request.version,
+                        )
                     call.respond(entry.toResponse())
                 }
 
@@ -91,8 +97,9 @@ fun Route.libraryRoutes(
 }
 
 private fun ApplicationCall.authenticatedUserId(): UUID {
-    val subject = principal<JWTPrincipal>()?.payload?.subject
-        ?: error("JWT principal has no subject")
+    val subject =
+        principal<JWTPrincipal>()?.payload?.subject
+            ?: error("JWT principal has no subject")
     return UUID.fromString(subject)
 }
 
@@ -100,8 +107,13 @@ private fun String.toLibraryStatus(): LibraryStatus =
     LibraryStatus.entries.find { it.name.equals(this, ignoreCase = true) }
         ?: throw InvalidLibraryEntryException("Unknown library status: $this")
 
-private fun String?.toIntParameter(name: String, default: Int?): Int? =
-    this?.toIntOrNull() ?: if (this == null) default else {
+private fun String?.toIntParameter(
+    name: String,
+    default: Int?,
+): Int? =
+    this?.toIntOrNull() ?: if (this == null) {
+        default
+    } else {
         throw InvalidLibraryEntryException("$name must be an integer")
     }
 
@@ -109,16 +121,17 @@ private fun String?.toUuid(name: String): UUID =
     this?.let { value -> runCatching { UUID.fromString(value) }.getOrNull() }
         ?: throw InvalidLibraryEntryException("$name must be a UUID")
 
-private fun LibraryEntry.toResponse(): LibraryEntryResponse = LibraryEntryResponse(
-    id = id.toString(),
-    mediaId = mediaId.toString(),
-    status = status.name,
-    progress = progress,
-    rating = rating,
-    version = version,
-    createdAt = createdAt.toString(),
-    updatedAt = updatedAt.toString(),
-)
+private fun LibraryEntry.toResponse(): LibraryEntryResponse =
+    LibraryEntryResponse(
+        id = id.toString(),
+        mediaId = mediaId.toString(),
+        status = status.name,
+        progress = progress,
+        rating = rating,
+        version = version,
+        createdAt = createdAt.toString(),
+        updatedAt = updatedAt.toString(),
+    )
 
 @Serializable
 private data class AddLibraryEntryRequest(

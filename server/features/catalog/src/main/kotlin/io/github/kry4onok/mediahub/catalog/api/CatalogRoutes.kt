@@ -46,14 +46,15 @@ fun Route.catalogRoutes(
         authenticate("auth-jwt") {
             post("/items") {
                 val request = call.receive<CreateMediaItemRequest>()
-                val item = createMediaItem.create(
-                    provider = request.provider.toMediaProvider(),
-                    externalId = request.externalId,
-                    type = request.type.toMediaType(),
-                    title = request.title,
-                    totalUnits = request.totalUnits,
-                    externalRating = request.externalRating,
-                )
+                val item =
+                    createMediaItem.create(
+                        provider = request.provider.toMediaProvider(),
+                        externalId = request.externalId,
+                        type = request.type.toMediaType(),
+                        title = request.title,
+                        totalUnits = request.totalUnits,
+                        externalRating = request.externalRating,
+                    )
                 call.respond(HttpStatusCode.Created, item.toResponse())
             }
         }
@@ -68,8 +69,13 @@ private fun String.toMediaType(): MediaType =
     MediaType.entries.find { it.name.equals(this, ignoreCase = true) }
         ?: throw InvalidMediaItemException("Unknown media type: $this")
 
-private fun String?.toIntParameter(name: String, default: Int): Int =
-    this?.toIntOrNull() ?: if (this == null) default else {
+private fun String?.toIntParameter(
+    name: String,
+    default: Int,
+): Int =
+    this?.toIntOrNull() ?: if (this == null) {
+        default
+    } else {
         throw InvalidMediaItemException("$name must be an integer")
     }
 
@@ -77,16 +83,19 @@ private fun String?.toUuidParameter(name: String): UUID =
     this?.let { value -> runCatching { UUID.fromString(value) }.getOrNull() }
         ?: throw InvalidMediaItemException("$name must be a UUID")
 
-private fun MediaItem.toResponse(): MediaItemResponse = MediaItemResponse(
-    id = id.toString(),
-    provider = provider.name,
-    externalId = externalId,
-    type = type.name,
-    title = title,
-    totalUnits = totalUnits,
-    externalRating = externalRating,
-    createdAt = createdAt.toString(),
-)
+private fun MediaItem.toResponse(): MediaItemResponse =
+    MediaItemResponse(
+        id = id.toString(),
+        provider = provider.name,
+        externalId = externalId,
+        type = type.name,
+        title = title,
+        totalUnits = totalUnits,
+        externalRating = externalRating,
+        createdAt = createdAt.toString(),
+        communityRating = communityRating,
+        ratingsCount = ratingsCount,
+    )
 
 @Serializable
 private data class CreateMediaItemRequest(
@@ -108,4 +117,6 @@ private data class MediaItemResponse(
     val totalUnits: Int,
     val externalRating: Double?,
     val createdAt: String,
+    val communityRating: Double?,
+    val ratingsCount: Long,
 )

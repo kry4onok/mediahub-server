@@ -19,7 +19,13 @@ plugins {
 rootProject.name = "mediahub-server"
 
 include(
-    ":app",
+    ":tests:system",
+    ":contracts",
+    ":platform:runtime",
+    ":platform:messaging",
+    ":services:identity",
+    ":services:catalog",
+    ":services:library",
     ":features:identity",
     ":features:catalog",
     ":features:library",

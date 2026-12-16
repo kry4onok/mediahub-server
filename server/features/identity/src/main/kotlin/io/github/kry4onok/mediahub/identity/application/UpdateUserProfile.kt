@@ -9,9 +9,12 @@ import java.util.UUID
 class UpdateUserProfile(
     private val userRepository: UserRepository,
 ) {
-    suspend fun updateDisplayName(userId: UUID, displayName: String): User {
+    suspend fun updateDisplayName(
+        userId: UUID,
+        displayName: String,
+    ): User {
         val normalizedDisplayName = displayName.trim()
-        if (normalizedDisplayName.length !in 2..50) {
+        if (normalizedDisplayName.codePointCount(0, normalizedDisplayName.length) !in 2..50) {
             throw InvalidDisplayNameException(
                 "Display name must be between 2 and 50 characters long",
             )

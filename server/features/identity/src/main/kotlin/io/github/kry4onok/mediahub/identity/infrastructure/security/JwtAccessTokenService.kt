@@ -17,7 +17,6 @@ class JwtAccessTokenService(
     private val ttl: Duration,
     private val clock: Clock = Clock.systemUTC(),
 ) : AccessTokenIssuer {
-
     private val algorithm: Algorithm
 
     init {
@@ -33,21 +32,25 @@ class JwtAccessTokenService(
     override fun issue(userId: UUID): IssuedAccessToken {
         val issuedAt = clock.instant()
         val expiresAt = issuedAt.plus(ttl)
-        val token = JWT.create()
-            .withSubject(userId.toString())
-            .withIssuer(issuer)
-            .withAudience(audience)
-            .withIssuedAt(Date.from(issuedAt))
-            .withExpiresAt(Date.from(expiresAt))
-            .sign(algorithm)
+        val token =
+            JWT
+                .create()
+                .withSubject(userId.toString())
+                .withIssuer(issuer)
+                .withAudience(audience)
+                .withIssuedAt(Date.from(issuedAt))
+                .withExpiresAt(Date.from(expiresAt))
+                .sign(algorithm)
 
         return IssuedAccessToken(token, expiresAt)
     }
 
-    fun verifier(): JWTVerifier = JWT.require(algorithm)
-        .withIssuer(issuer)
-        .withAudience(audience)
-        .build()
+    fun verifier(): JWTVerifier =
+        JWT
+            .require(algorithm)
+            .withIssuer(issuer)
+            .withAudience(audience)
+            .build()
 
     private companion object {
         const val MIN_SECRET_BYTES = 32

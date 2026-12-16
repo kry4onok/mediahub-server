@@ -16,6 +16,7 @@ allOpen {
 }
 
 dependencies {
+    implementation(project(":contracts"))
     implementation(libs.hibernate.core)
     implementation(libs.jakarta.persistence.api)
     implementation(libs.ktor.server.core)

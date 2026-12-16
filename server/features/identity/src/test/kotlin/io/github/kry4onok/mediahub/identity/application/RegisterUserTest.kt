@@ -17,7 +17,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class RegisterUserTest {
-
     @Test
     fun `register creates user with normalized data`() {
         runBlocking {
@@ -25,11 +24,12 @@ class RegisterUserTest {
             val passwordHasher = FakePasswordHasher()
             val registerUser = createRegisterUser(repository, passwordHasher)
 
-            val user = registerUser.register(
-                email = " User@Example.com ",
-                password = "password123",
-                displayName = " Alex ",
-            )
+            val user =
+                registerUser.register(
+                    email = " User@Example.com ",
+                    password = "password123",
+                    displayName = " Alex ",
+                )
 
             assertEquals(FIXED_USER_ID, user.id)
             assertEquals("user@example.com", user.email)
@@ -65,13 +65,14 @@ class RegisterUserTest {
     @Test
     fun `register rejects already registered email`() {
         runBlocking {
-            val existingUser = User(
-                id = UUID.fromString("6f4c201f-3415-4f07-a397-6737bbb2c232"),
-                email = "user@example.com",
-                displayName = "Existing user",
-                passwordHash = "existing_hash",
-                createdAt = FIXED_INSTANT,
-            )
+            val existingUser =
+                User(
+                    id = UUID.fromString("6f4c201f-3415-4f07-a397-6737bbb2c232"),
+                    email = "user@example.com",
+                    displayName = "Existing user",
+                    passwordHash = "existing_hash",
+                    createdAt = FIXED_INSTANT,
+                )
             val repository = FakeUserRepository(listOf(existingUser))
             val passwordHasher = FakePasswordHasher()
             val registerUser = createRegisterUser(repository, passwordHasher)
@@ -139,11 +140,12 @@ class RegisterUserTest {
             val registerUser = createRegisterUser(repository, passwordHasher)
             val password = "a".repeat(72)
 
-            val user = registerUser.register(
-                email = "user@example.com",
-                password = password,
-                displayName = "Alex",
-            )
+            val user =
+                registerUser.register(
+                    email = "user@example.com",
+                    password = password,
+                    displayName = "Alex",
+                )
 
             assertEquals(listOf(password), passwordHasher.hashedPasswords)
             assertEquals(listOf(user), repository.createdUsers)
@@ -190,15 +192,34 @@ class RegisterUserTest {
         }
     }
 
+    @Test
+    fun `display name validation counts Unicode code points for registration and profile`() =
+        runBlocking {
+            val repository = FakeUserRepository()
+            val register = createRegisterUser(repository, FakePasswordHasher())
+            assertFailsWith<InvalidDisplayNameException> {
+                register.register("user@example.com", "password123", "😀")
+            }
+            val name = "😀".repeat(50)
+            val user = register.register("user@example.com", "password123", name)
+            assertEquals(name, user.displayName)
+            val update = UpdateUserProfile(repository)
+            assertFailsWith<InvalidDisplayNameException> {
+                update.updateDisplayName(user.id, "😀")
+            }
+            assertEquals(name, update.updateDisplayName(user.id, name).displayName)
+        }
+
     private fun createRegisterUser(
         repository: UserRepository,
         passwordHasher: PasswordHasher,
-    ): RegisterUser = RegisterUser(
-        userRepository = repository,
-        passwordHasher = passwordHasher,
-        clock = FIXED_CLOCK,
-        generateId = { FIXED_USER_ID },
-    )
+    ): RegisterUser =
+        RegisterUser(
+            userRepository = repository,
+            passwordHasher = passwordHasher,
+            clock = FIXED_CLOCK,
+            generateId = { FIXED_USER_ID },
+        )
 
     private companion object {
         val FIXED_USER_ID: UUID = UUID.fromString("d98b0e72-8508-4522-92fc-71d643c2a447")
@@ -210,7 +231,6 @@ class RegisterUserTest {
 private class FakeUserRepository(
     initialUsers: List<User> = emptyList(),
 ) : UserRepository {
-
     private val users = initialUsers.associateByTo(mutableMapOf()) { it.email }
     val createdUsers = mutableListOf<User>()
 
@@ -224,7 +244,10 @@ private class FakeUserRepository(
         return user
     }
 
-    override suspend fun updateDisplayName(id: UUID, displayName: String): User? {
+    override suspend fun updateDisplayName(
+        id: UUID,
+        displayName: String,
+    ): User? {
         val current = users.values.find { it.id == id } ?: return null
         val updated = current.copy(displayName = displayName)
         users[current.email] = updated
@@ -233,7 +256,6 @@ private class FakeUserRepository(
 }
 
 private class FakePasswordHasher : PasswordHasher {
-
     val hashedPasswords = mutableListOf<String>()
 
     override suspend fun hash(password: String): String {
@@ -241,7 +263,8 @@ private class FakePasswordHasher : PasswordHasher {
         return "hashed_$password"
     }
 
-    override suspend fun matches(password: String, hash: String): Boolean {
-        return hash == "hashed_$password"
-    }
+    override suspend fun matches(
+        password: String,
+        hash: String,
+    ): Boolean = hash == "hashed_$password"
 }

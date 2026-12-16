@@ -1,7 +1,10 @@
 .git
 .gradle
-.idea
+.kotlin
 **/build
-.env
-*.iml
-out
+**/.idea
+**/.env
+**/.env.*
+**/*.log
+
+**/src/test

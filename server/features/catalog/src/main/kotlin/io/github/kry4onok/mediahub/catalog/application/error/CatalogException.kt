@@ -8,8 +8,6 @@ class InvalidMediaItemException(
     reason: String,
 ) : CatalogException(reason)
 
-class MediaAlreadyExistsException :
-    CatalogException("Media item with this provider and external id already exists")
+class MediaAlreadyExistsException : CatalogException("Media item with this provider and external id already exists")
 
-class MediaNotFoundException :
-    CatalogException("Media item not found")
+class MediaNotFoundException : CatalogException("Media item not found")

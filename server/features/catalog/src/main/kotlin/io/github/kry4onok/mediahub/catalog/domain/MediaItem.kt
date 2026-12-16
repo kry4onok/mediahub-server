@@ -12,6 +12,8 @@ data class MediaItem(
     val totalUnits: Int,
     val externalRating: Double?,
     val createdAt: Instant,
+    val communityRating: Double? = null,
+    val ratingsCount: Long = 0,
 )
 
 enum class MediaProvider {

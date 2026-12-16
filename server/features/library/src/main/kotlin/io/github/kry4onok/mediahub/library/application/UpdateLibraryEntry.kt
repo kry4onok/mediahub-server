@@ -36,13 +36,15 @@ class UpdateLibraryEntry(
             throw InvalidLibraryEntryException("Rating must be between 1 and 10")
         }
 
-        val current = libraryRepository.findByIdForUser(entryId, userId)
-            ?: throw LibraryEntryNotFoundException()
+        val current =
+            libraryRepository.findByIdForUser(entryId, userId)
+                ?: throw LibraryEntryNotFoundException()
         if (current.version != expectedVersion) {
             throw ConcurrentLibraryUpdateException()
         }
-        val media = mediaLookup.findById(current.mediaId)
-            ?: throw LibraryMediaNotFoundException()
+        val media =
+            mediaLookup.findById(current.mediaId)
+                ?: throw LibraryMediaNotFoundException()
 
         var updatedProgress = progress ?: current.progress
         var updatedStatus = status ?: current.status
@@ -73,19 +75,21 @@ class UpdateLibraryEntry(
             else -> Unit
         }
 
-        updatedStatus = when {
-            updatedProgress == media.totalUnits -> LibraryStatus.COMPLETED
-            updatedProgress > 0 && updatedStatus == LibraryStatus.PLANNED -> LibraryStatus.IN_PROGRESS
-            updatedProgress < media.totalUnits && updatedStatus == LibraryStatus.COMPLETED -> LibraryStatus.IN_PROGRESS
-            else -> updatedStatus
-        }
+        updatedStatus =
+            when {
+                updatedProgress == media.totalUnits -> LibraryStatus.COMPLETED
+                updatedProgress > 0 && updatedStatus == LibraryStatus.PLANNED -> LibraryStatus.IN_PROGRESS
+                updatedProgress < media.totalUnits && updatedStatus == LibraryStatus.COMPLETED -> LibraryStatus.IN_PROGRESS
+                else -> updatedStatus
+            }
 
-        val updated = current.copy(
-            status = updatedStatus,
-            progress = updatedProgress,
-            rating = if (clearRating) null else rating ?: current.rating,
-            updatedAt = clock.instant(),
-        )
+        val updated =
+            current.copy(
+                status = updatedStatus,
+                progress = updatedProgress,
+                rating = if (clearRating) null else rating ?: current.rating,
+                updatedAt = clock.instant(),
+            )
 
         return try {
             libraryRepository.update(updated)
