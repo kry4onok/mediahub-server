@@ -10,6 +10,8 @@ dependencies {
     implementation(project(":features:catalog"))
     implementation(project(":platform:runtime"))
     testImplementation(kotlin("test"))
+    testImplementation(libs.grpc.inprocess)
+    testImplementation(libs.postgresql)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.testcontainers.postgresql)

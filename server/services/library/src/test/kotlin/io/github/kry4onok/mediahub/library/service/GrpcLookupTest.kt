@@ -3,14 +3,21 @@ package io.github.kry4onok.mediahub.library.service
 import io.github.kry4onok.mediahub.contracts.v1.CatalogServiceGrpcKt
 import io.github.kry4onok.mediahub.contracts.v1.GetMediaRequest
 import io.github.kry4onok.mediahub.contracts.v1.MediaSummary
+import io.github.kry4onok.mediahub.library.application.error.LibraryDependencyTimeoutException
 import io.github.kry4onok.mediahub.library.application.error.LibraryDependencyUnavailableException
 import io.github.kry4onok.mediahub.runtime.GrpcServiceAuth
 import io.github.kry4onok.mediahub.runtime.RuntimeConfig
 import io.grpc.Status
 import io.grpc.inprocess.InProcessChannelBuilder
 import io.grpc.inprocess.InProcessServerBuilder
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -20,11 +27,18 @@ class GrpcLookupTest {
     private val id = UUID.fromString("f319b1c2-a888-41f0-8d0e-0bc340c65d80")
     private val token = "service-token".repeat(4)
 
-    private fun config(secret: String = token) =
-        RuntimeConfig.load(
-            "library",
-            mapOf("DATABASE_PASSWORD" to "test", "JWT_SECRET" to "x".repeat(32), "SERVICE_TOKEN" to secret),
-        )
+    private fun config(
+        secret: String = token,
+        deadline: Long = 2_000,
+    ) = RuntimeConfig.load(
+        "library",
+        mapOf(
+            "DATABASE_PASSWORD" to "test",
+            "JWT_SECRET" to "x".repeat(32),
+            "SERVICE_TOKEN" to secret,
+            "RPC_DEADLINE_MS" to deadline.toString(),
+        ),
+    )
 
     @Test
     fun `adapter retries transient failure and maps generated response`() =
@@ -73,6 +87,50 @@ class GrpcLookupTest {
                 assertFailsWith<LibraryDependencyUnavailableException> {
                     GrpcMediaLookup(channel, config("wrong-token".repeat(4))).findById(id)
                 }
+            }
+        }
+
+    @Test
+    fun `transport deadline maps to timeout without retry and cancels server coroutine`() =
+        runBlocking {
+            val cancelled = CompletableDeferred<Unit>()
+            val calls = AtomicInteger()
+            withBackend({
+                calls.incrementAndGet()
+                try {
+                    awaitCancellation()
+                } finally {
+                    cancelled.complete(Unit)
+                }
+            }) { channel ->
+                assertFailsWith<LibraryDependencyTimeoutException> {
+                    GrpcMediaLookup(channel, config(deadline = 1_000)).findById(id)
+                }
+                withTimeout(5_000) { cancelled.await() }
+                assertEquals(1, calls.get())
+            }
+        }
+
+    @Test
+    fun `caller cancellation reaches transport and server without retry`() =
+        runBlocking {
+            val entered = CompletableDeferred<Unit>()
+            val cancelled = CompletableDeferred<Unit>()
+            val calls = AtomicInteger()
+            withBackend({
+                calls.incrementAndGet()
+                entered.complete(Unit)
+                try {
+                    awaitCancellation()
+                } finally {
+                    cancelled.complete(Unit)
+                }
+            }) { channel ->
+                val request = async { GrpcMediaLookup(channel, config()).findById(id) }
+                withTimeout(5_000) { entered.await() }
+                request.cancelAndJoin()
+                withTimeout(5_000) { cancelled.await() }
+                assertEquals(1, calls.get())
             }
         }
 

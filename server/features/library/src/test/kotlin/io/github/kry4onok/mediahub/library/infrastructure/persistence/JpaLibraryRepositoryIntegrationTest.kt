@@ -6,7 +6,12 @@ import io.github.kry4onok.mediahub.library.port.LibraryConcurrentModificationExc
 import io.github.kry4onok.mediahub.library.port.LibraryEntryConflictException
 import jakarta.persistence.EntityManagerFactory
 import jakarta.persistence.Persistence
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
@@ -17,6 +22,7 @@ import org.postgresql.ds.PGSimpleDataSource
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import org.testcontainers.postgresql.PostgreSQLContainer
+import java.sql.Connection
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.AfterTest
@@ -47,6 +53,7 @@ class JpaLibraryRepositoryIntegrationTest {
                 setURL(postgres.jdbcUrl)
                 user = postgres.username
                 password = postgres.password
+                applicationName = "library-concurrency-tests"
             }
         entityManagerFactory =
             Persistence.createEntityManagerFactory(
@@ -194,6 +201,149 @@ AS 'BEGIN RAISE EXCEPTION ''outbox failure''; END;'
             assertTrue(!store.markPublished(first.id, first.claimToken))
             assertTrue(store.markPublished(reclaimed.id, reclaimed.claimToken))
             assertNull(store.claim(5_000))
+        }
+
+    @Test
+    fun `concurrent duplicate creates persist one entry and one event`() =
+        runBlocking {
+            val entry = freshEntry()
+            val results =
+                race(
+                    lock = { it.createStatement().use { sql -> sql.execute("LOCK TABLE library.library_items IN SHARE MODE") } },
+                    first = { repository.create(entry) },
+                    second = { repository.create(entry.copy(id = UUID.randomUUID())) },
+                )
+            assertEquals(1, results.count { it.isSuccess })
+            assertTrue(results.single { it.isFailure }.exceptionOrNull() is LibraryEntryConflictException)
+            val stored = requireNotNull(repository.findByUserAndMedia(entry.userId, entry.mediaId))
+            assertEquals(results.single { it.isSuccess }.getOrThrow(), stored)
+            assertEquals(listOf(0L to false), events(stored.id))
+            val failedId = if (stored.id == entry.id) null else entry.id
+            failedId?.let { assertEquals(emptyList(), events(it)) }
+            dataSource.connection.use { connection ->
+                connection.prepareStatement("SELECT count(*) FROM library.outbox WHERE payload->>'mediaId' = ?").use {
+                    it.setString(1, entry.mediaId.toString())
+                    it.executeQuery().use { rows ->
+                        rows.next()
+                        assertEquals(1, rows.getInt(1))
+                    }
+                }
+            }
+        }
+
+    @Test
+    fun `concurrent updates commit one version and its matching outbox snapshot`() =
+        runBlocking {
+            val entry = repository.create(freshEntry())
+            val results =
+                race(
+                    lock = { lockEntry(it, entry.id) },
+                    first = { repository.update(entry.copy(rating = 7)) },
+                    second = { repository.update(entry.copy(rating = 9)) },
+                )
+            assertEquals(1, results.count { it.isSuccess })
+            assertTrue(results.single { it.isFailure }.exceptionOrNull() is LibraryConcurrentModificationException)
+            val winner = results.single { it.isSuccess }.getOrThrow()
+            assertEquals(1L, winner.version)
+            assertEquals(winner, repository.findByIdForUser(entry.id, entry.userId))
+            assertEquals(listOf(0L to false, 1L to false), events(entry.id))
+            dataSource.connection.use { connection ->
+                connection
+                    .prepareStatement(
+                        "SELECT (payload->>'rating')::int FROM library.outbox WHERE aggregate_id = ? AND aggregate_version = 1",
+                    ).use {
+                        it.setObject(1, entry.id)
+                        it.executeQuery().use { rows ->
+                            rows.next()
+                            assertEquals(winner.rating, rows.getInt(1))
+                        }
+                    }
+            }
+        }
+
+    @Test
+    fun `concurrent update and delete preserve one winner and newer final tombstone`() =
+        runBlocking {
+            val entry = repository.create(freshEntry())
+            val results =
+                race<Any>(
+                    lock = { lockEntry(it, entry.id) },
+                    first = { repository.update(entry.copy(rating = 8)) },
+                    second = { repository.delete(entry.id, entry.userId) },
+                )
+            assertEquals(1, results.count { it.isSuccess })
+            assertTrue(results.single { it.isFailure }.exceptionOrNull() is LibraryConcurrentModificationException)
+            val stored = repository.findByIdForUser(entry.id, entry.userId)
+            if (stored != null) {
+                assertEquals(1L, stored.version)
+                assertEquals(8, stored.rating)
+                assertTrue(repository.delete(entry.id, entry.userId))
+                assertEquals(listOf(0L to false, 1L to false, 2L to true), events(entry.id))
+            } else {
+                assertEquals(true, results.single { it.isSuccess }.getOrThrow())
+                assertEquals(listOf(0L to false, 1L to true), events(entry.id))
+            }
+            assertNull(repository.findByIdForUser(entry.id, entry.userId))
+        }
+
+    private suspend fun <T> race(
+        lock: (Connection) -> Unit,
+        first: suspend () -> T,
+        second: suspend () -> T,
+    ): List<Result<T>> =
+        coroutineScope {
+            dataSource.connection.use { blocker ->
+                blocker.autoCommit = false
+                lock(blocker)
+                val left = async(Dispatchers.IO) { runCatching { first() } }
+                val right = async(Dispatchers.IO) { runCatching { second() } }
+                try {
+                    // Both actual SQL mutations must be waiting on our database lock before release.
+                    withTimeout(10_000) {
+                        while (true) {
+                            val waiting =
+                                dataSource.connection.use { connection ->
+                                    connection.createStatement().use { sql ->
+                                        sql.queryTimeout = 2
+                                        sql
+                                            .executeQuery(
+                                                "SELECT count(*) FROM pg_stat_activity WHERE application_name = 'library-concurrency-tests' AND wait_event_type = 'Lock' AND query LIKE '%library_items%'",
+                                            ).use {
+                                                it.next()
+                                                it.getInt(1)
+                                            }
+                                    }
+                                }
+                            if (waiting == 2) break
+                            delay(20)
+                        }
+                    }
+                } finally {
+                    blocker.rollback()
+                }
+                listOf(left.await(), right.await())
+            }
+        }
+
+    private fun lockEntry(
+        connection: Connection,
+        id: UUID,
+    ) {
+        connection.prepareStatement("SELECT id FROM library.library_items WHERE id = ? FOR UPDATE").use {
+            it.setObject(1, id)
+            it.executeQuery().use { rows -> assertTrue(rows.next()) }
+        }
+    }
+
+    private fun events(id: UUID): List<Pair<Long, Boolean>> =
+        dataSource.connection.use { connection ->
+            connection
+                .prepareStatement(
+                    "SELECT aggregate_version, (payload->>'deleted')::boolean FROM library.outbox WHERE aggregate_id = ? ORDER BY aggregate_version",
+                ).use {
+                    it.setObject(1, id)
+                    it.executeQuery().use { rows -> buildList { while (rows.next()) add(rows.getLong(1) to rows.getBoolean(2)) } }
+                }
         }
 
     private fun freshEntry() =
