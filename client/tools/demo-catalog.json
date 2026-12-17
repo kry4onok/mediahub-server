@@ -1,8 +1,0 @@
-[
-  {"provider":"TMDB","externalId":"157336","type":"MOVIE","title":"Интерстеллар / Interstellar","totalUnits":1,"externalRating":null,"source":"https://www.themoviedb.org/movie/157336"},
-  {"provider":"TMDB","externalId":"329865","type":"MOVIE","title":"Прибытие / Arrival","totalUnits":1,"externalRating":null,"source":"https://www.themoviedb.org/movie/329865"},
-  {"provider":"TMDB","externalId":"87108","type":"SERIES","title":"Чернобыль / Chernobyl","totalUnits":5,"externalRating":null,"source":"https://www.themoviedb.org/tv/87108","episodesSource":"https://www.hbomax.com/is/en/show/396999a6-3fff-4af3-802b-10c46d10deff"},
-  {"provider":"ANILIST","externalId":"1","type":"ANIME","title":"Ковбой Бибоп / Cowboy Bebop","totalUnits":26,"externalRating":null,"source":"https://anilist.co/anime/1"},
-  {"provider":"ANILIST","externalId":"205","type":"ANIME","title":"Самурай Чамплу / Samurai Champloo","totalUnits":26,"externalRating":null,"source":"https://anilist.co/anime/205"},
-  {"provider":"ANILIST","externalId":"5114","type":"ANIME","title":"Стальной алхимик: Братство / Fullmetal Alchemist: Brotherhood","totalUnits":64,"externalRating":null,"source":"https://anilist.co/anime/5114"}
-]
