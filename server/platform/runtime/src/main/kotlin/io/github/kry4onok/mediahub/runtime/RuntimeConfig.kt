@@ -58,7 +58,7 @@ class RuntimeConfig private constructor(
                 number("JWT_ACCESS_TOKEN_TTL_SECONDS", 3600, 1..86400L),
                 token,
                 environment["KAFKA_BOOTSTRAP_SERVERS"] ?: "localhost:9092",
-                number("RPC_DEADLINE_MS", 2000, 1..30000L),
+                number("RPC_DEADLINE_MS", 5000, 1..30000L),
                 number("RPC_MAX_ATTEMPTS", 3, 1..5L).toInt(),
                 environment["IDENTITY_GRPC_TARGET"] ?: "localhost:50051",
                 environment["CATALOG_GRPC_TARGET"] ?: "localhost:50052",

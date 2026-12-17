@@ -54,7 +54,7 @@ backup за пределами retention требуется согласован
 
 ## Сроки и завершение
 
-gRPC-чтение ограничено общим бюджетом 2 секунды, включая задержки. До трёх попыток
+gRPC-чтение ограничено общим бюджетом 5 секунд, включая задержки. До трёх попыток
 разрешены только для `UNAVAILABLE`, с экспоненциальным backoff и jitter. Ошибки
 валидации и `NOT_FOUND` не повторяются. Отмена запроса отменяет дочерние корутины.
 
@@ -145,3 +145,6 @@ consumer не применит старую версию поверх новой
 
 - [Flyway: default schema и таблица истории](https://documentation.red-gate.com/flyway/reference/configuration/flyway-namespace/flyway-default-schema-setting)
 - [Ktor shutdown hooks](https://api.ktor.io/ktor-server-core/io.ktor.server.engine/add-shutdown-hook.html)
+
+
+Для мобильного клиента согласованы конечные бюджеты: gRPC 5 секунд на все попытки чтения, gateway 10 секунд ожидания ответа, внешний клиент 12 секунд на запрос. `RPC_DEADLINE_MS` доступен через окружение Compose. Холодный запуск на машине с 8 GB RAM выявил первые ответы до 6,4 секунды; прежний gateway 5 секунд возвращал 504 после фактического выполнения операции. Изменяющие запросы по-прежнему не повторяются автоматически. См. рекомендации [gRPC по deadlines](https://grpc.io/docs/guides/deadlines/) и [AWS по выбору timeout с учётом установления соединения](https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter).

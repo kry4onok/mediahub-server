@@ -286,7 +286,7 @@ class BackendSystemTest {
         body: String? = null,
         token: String? = null,
     ): Response {
-        val builder = HttpRequest.newBuilder(URI(base + path)).timeout(Duration.ofSeconds(8))
+        val builder = HttpRequest.newBuilder(URI(base + path)).timeout(Duration.ofSeconds(12))
         token?.let { builder.header("Authorization", "Bearer $it") }
         if (body != null) builder.header("Content-Type", "application/json")
         builder.method(method, body?.let(HttpRequest.BodyPublishers::ofString) ?: HttpRequest.BodyPublishers.noBody())
