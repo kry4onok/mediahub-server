@@ -206,6 +206,7 @@ class AuthSessionTest {
     @Test fun oldOriginLoginCannotSaveOrPublishIntoNewSession() =
         runTest {
             val store = Store()
+            store.values["http://localhost:9090"] = "previous-target-session"
             val gate = CompletableDeferred<Unit>()
             val session =
                 controller(store) {

@@ -10,6 +10,18 @@ class CatalogRepository(
 ) {
     private val lease = session.lease()
     private val metadata = Semaphore(4)
+    private val cache = linkedMapOf<String, MediaDto>()
+    private var generation = 0L
+
+    fun clearCache() {
+        generation++
+        cache.clear()
+    }
+
+    private fun remember(media: MediaDto) {
+        cache[media.id] = media
+        if (cache.size > 100) cache.remove(cache.keys.first())
+    }
 
     suspend fun search(
         query: String,
@@ -20,5 +32,16 @@ class CatalogRepository(
             searchMedia(query, type, 20, offset)
         }
 
-    suspend fun media(id: String): MediaDto = metadata.withPermit { session.request(lease) { getMedia(id) } }
+    suspend fun media(
+        id: String,
+        refresh: Boolean = false,
+    ): MediaDto {
+        if (!refresh) cache[id]?.let { return it }
+        val current = generation
+        return metadata.withPermit {
+            val media = session.request(lease) { getMedia(id) }
+            if (generation == current) remember(media)
+            media
+        }
+    }
 }

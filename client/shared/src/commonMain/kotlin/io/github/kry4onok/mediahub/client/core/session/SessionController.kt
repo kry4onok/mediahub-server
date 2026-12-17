@@ -6,11 +6,13 @@ import io.github.kry4onok.mediahub.client.core.network.ServerAddress
 import io.github.kry4onok.mediahub.client.core.network.UserDto
 import io.github.kry4onok.mediahub.client.feature.auth.AuthRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 typealias ApiFactory = (ServerAddress, String?) -> ApiClient
 
@@ -19,6 +21,7 @@ data class SessionState(
     val generation: Long = 0,
     val user: UserDto? = null,
     val restoring: Boolean = false,
+    val changingServer: Boolean = false,
     val canRestore: Boolean = false,
     val cleanupRequired: Boolean = false,
     val error: String? = null,
@@ -35,7 +38,10 @@ class SessionController(
     address: ServerAddress,
     private val store: SessionStore,
     private val apiFactory: ApiFactory,
+    private val saveAddress: suspend (ServerAddress) -> Unit,
 ) {
+    constructor(address: ServerAddress, store: SessionStore, apiFactory: ApiFactory) : this(address, store, apiFactory, {})
+
     private val mutable = MutableStateFlow(SessionState(address))
     val state = mutable.asStateFlow()
     private val storage = Mutex()
@@ -131,26 +137,43 @@ class SessionController(
         }
     }
 
-    suspend fun signOut(message: String? = null) {
-        val old = state.value.address
-        token = null
-        mutable.value = SessionState(old, state.value.generation + 1, cleanupRequired = true, error = message)
-        val generation = state.value.generation
-        try {
-            storage.withLock { store.clear(old.origin) }
-            if (state.value.generation == generation) mutable.update { it.copy(cleanupRequired = false) }
-        } catch (failure: Exception) {
-            if (failure is CancellationException) throw failure
-            if (state.value.generation == generation) mutable.update { it.copy(error = "Не удалось удалить сессию. Повторите выход") }
+    suspend fun signOut(message: String? = null): Unit =
+        withContext(NonCancellable) {
+            val old = state.value.address
+            token = null
+            mutable.value = SessionState(old, state.value.generation + 1, cleanupRequired = true, error = message)
+            val generation = state.value.generation
+            try {
+                storage.withLock { store.clear(old.origin) }
+                if (state.value.generation == generation) mutable.update { it.copy(cleanupRequired = false) }
+            } catch (failure: Exception) {
+                if (failure is CancellationException) throw failure
+                if (state.value.generation == generation) mutable.update { it.copy(error = "Не удалось удалить сессию. Повторите выход") }
+            }
         }
-    }
 
-    suspend fun changeServer(address: ServerAddress) {
-        if (address == state.value.address) return
-        signOut()
-        if (state.value.cleanupRequired) return
-        mutable.value = SessionState(address, state.value.generation + 1)
-    }
+    suspend fun changeServer(address: ServerAddress): Unit =
+        withContext(NonCancellable) {
+            if (address == state.value.address) return@withContext
+            signOut()
+            if (state.value.cleanupRequired) return@withContext
+            mutable.update { it.copy(changingServer = true, cleanupRequired = true) }
+            try {
+                storage.withLock { store.clear(address.origin) }
+                saveAddress(address)
+                token = null
+                mutable.value = SessionState(address, state.value.generation + 1)
+            } catch (failure: Exception) {
+                mutable.update {
+                    it.copy(
+                        changingServer = false,
+                        cleanupRequired = false,
+                        error = "Не удалось сохранить адрес сервера. Откройте настройки и попробуйте ещё раз",
+                    )
+                }
+                throw failure
+            }
+        }
 }
 
 fun Exception.safeMessage(): String =

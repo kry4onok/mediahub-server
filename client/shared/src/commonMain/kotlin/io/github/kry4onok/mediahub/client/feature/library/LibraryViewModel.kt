@@ -25,6 +25,7 @@ data class LibraryRow(
 
 data class LibraryState(
     val status: String? = null,
+    val minimumRating: Int? = null,
     val rows: List<LibraryRow> = emptyList(),
     val loading: Boolean = false,
     val loadingMore: Boolean = false,
@@ -49,6 +50,12 @@ class LibraryViewModel(
         reload()
     }
 
+    fun minimumRating(value: Int?) {
+        if (value != null && value !in 1..10) return
+        mutable.update { it.copy(minimumRating = value) }
+        reload()
+    }
+
     fun reload() = load(false)
 
     fun loadMore() {
@@ -59,12 +66,16 @@ class LibraryViewModel(
         request?.cancel()
         val current = ++generation
         val status = state.value.status
-        if (!more) offset = 0
+        val minimumRating = state.value.minimumRating
+        if (!more) {
+            offset = 0
+            catalog.clearCache()
+        }
         mutable.update { it.copy(loading = !more, loadingMore = more, error = null) }
         request =
             work.launch {
                 try {
-                    val page = library.list(status, offset)
+                    val page = library.list(status, offset, minimumRating)
                     val rows =
                         coroutineScope {
                             page

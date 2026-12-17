@@ -162,7 +162,6 @@ class ApiClient(
     suspend fun deleteEntry(id: String): Unit =
         execute {
             http.delete(endpoint("library", "items", id)) { authorize() }.checked()
-            Unit
         }
 
     override fun close() {

@@ -413,4 +413,43 @@ class LibraryFlowTest {
             assertNotNull(vm.state.value.error)
             assertFalse(vm.state.value.pending)
         }
+
+    @Test fun minimumPersonalRatingFilterIsSentToServerAndMetadataFailureKeepsPersonalData() =
+        runTest {
+            val fixture = Fixture()
+            fixture.login()
+            fixture.handler = { request ->
+                if (request.url.encodedPath == "/api/v1/library/items") {
+                    assertEquals("7", request.url.parameters["minimumRating"])
+                    json(Json.encodeToString(listOf(entry.copy(progress = 4, rating = 9, status = "IN_PROGRESS"))))
+                } else {
+                    json("""{"code":"unavailable","message":"down"}""", HttpStatusCode.ServiceUnavailable)
+                }
+            }
+            val vm = LibraryViewModel(fixture.library, fixture.catalog, backgroundScope)
+            vm.minimumRating(7)
+            runCurrent()
+            val row =
+                vm.state.value.rows
+                    .single()
+            assertEquals(9, row.entry.rating)
+            assertEquals(4, row.entry.progress)
+            assertNull(row.media)
+            assertNotNull(row.error)
+        }
+
+    @Test fun repeatedMetadataReadsUseMemoryCacheAndExplicitRefreshReadsServerAgain() =
+        runTest {
+            val fixture = Fixture()
+            var reads = 0
+            fixture.handler = {
+                reads++
+                json(Json.encodeToString(media.copy(ratingsCount = reads.toLong())))
+            }
+            assertEquals(1, fixture.catalog.media("m1").ratingsCount)
+            assertEquals(1, fixture.catalog.media("m1").ratingsCount)
+            assertEquals(1, reads)
+            assertEquals(2, fixture.catalog.media("m1", refresh = true).ratingsCount)
+            assertEquals(2, reads)
+        }
 }

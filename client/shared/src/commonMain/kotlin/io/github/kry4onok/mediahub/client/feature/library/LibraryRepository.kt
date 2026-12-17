@@ -21,7 +21,8 @@ class LibraryRepository(
     suspend fun list(
         status: String?,
         offset: Int,
-    ): List<LibraryEntryDto> = session.request(lease) { library(status = status, offset = offset) }
+        minimumRating: Int? = null,
+    ): List<LibraryEntryDto> = session.request(lease) { library(status = status, minimumRating = minimumRating, offset = offset) }
 
     suspend fun entry(id: String): LibraryEntryDto = session.request(lease) { getEntry(id) }
 

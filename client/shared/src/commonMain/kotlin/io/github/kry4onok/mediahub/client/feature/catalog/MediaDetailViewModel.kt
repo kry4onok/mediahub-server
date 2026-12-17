@@ -43,7 +43,7 @@ class MediaDetailViewModel(
         return work.launch {
             try {
                 coroutineScope {
-                    val media = async { catalog.media(id) }
+                    val media = async { catalog.media(id, refresh = true) }
                     val entry = async { library.byMedia(id) }
                     val loadedMedia = media.await()
                     val loadedEntry = entry.await()
