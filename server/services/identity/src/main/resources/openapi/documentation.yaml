@@ -277,7 +277,47 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/library/items/by-media/{mediaId}:
+    get:
+      tags: [Library]
+      summary: Найти свою запись по произведению
+      description: Отсутствие записи — 404 с кодом library_entry_not_found. Чужие записи не раскрываются.
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Своя запись медиатеки
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LibraryEntry'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/InternalError'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /api/v1/library/items/{id}:
+    get:
+      tags: [Library]
+      summary: Прочитать одну запись своей медиатеки
+      description: Отсутствие записи — 404 с кодом library_entry_not_found. Чужие записи не раскрываются.
+      security: [{bearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Своя запись медиатеки с текущей версией
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LibraryEntry'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/InternalError'}
+        '503': {$ref: '#/components/responses/Unavailable'}
     patch:
       tags: [Library]
       summary: Изменить статус, прогресс или личную оценку

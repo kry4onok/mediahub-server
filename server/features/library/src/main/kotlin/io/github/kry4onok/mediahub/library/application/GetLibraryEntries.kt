@@ -1,6 +1,7 @@
 package io.github.kry4onok.mediahub.library.application
 
 import io.github.kry4onok.mediahub.library.application.error.InvalidLibraryEntryException
+import io.github.kry4onok.mediahub.library.application.error.LibraryEntryNotFoundException
 import io.github.kry4onok.mediahub.library.domain.LibraryEntry
 import io.github.kry4onok.mediahub.library.domain.LibraryStatus
 import io.github.kry4onok.mediahub.library.port.LibraryRepository
@@ -9,6 +10,16 @@ import java.util.UUID
 class GetLibraryEntries(
     private val libraryRepository: LibraryRepository,
 ) {
+    suspend fun getById(
+        userId: UUID,
+        entryId: UUID,
+    ): LibraryEntry = libraryRepository.findByIdForUser(entryId, userId) ?: throw LibraryEntryNotFoundException()
+
+    suspend fun getByMedia(
+        userId: UUID,
+        mediaId: UUID,
+    ): LibraryEntry = libraryRepository.findByUserAndMedia(userId, mediaId) ?: throw LibraryEntryNotFoundException()
+
     suspend fun get(
         userId: UUID,
         status: LibraryStatus?,

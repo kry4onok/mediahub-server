@@ -124,6 +124,18 @@ class ApiClient(
                 .body()
         }
 
+    suspend fun getEntry(id: String): LibraryEntryDto =
+        execute {
+            http.get(endpoint("library", "items", id)) { authorize() }.checked().body()
+        }
+
+    suspend fun findEntryByMedia(mediaId: String): LibraryEntryDto? =
+        try {
+            execute { http.get(endpoint("library", "items", "by-media", mediaId)) { authorize() }.checked().body<LibraryEntryDto>() }
+        } catch (failure: ApiFailure) {
+            if (failure.status == 404 && failure.code == "library_entry_not_found") null else throw failure
+        }
+
     suspend fun addEntry(mediaId: String): LibraryEntryDto =
         execute {
             http

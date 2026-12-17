@@ -59,6 +59,16 @@ fun Route.libraryRoutes(
                     call.respond(items.map(LibraryEntry::toResponse))
                 }
 
+                get("/{id}") {
+                    val entry = getLibraryEntries.getById(call.authenticatedUserId(), call.parameters["id"].toUuid("id"))
+                    call.respond(entry.toResponse())
+                }
+
+                get("/by-media/{mediaId}") {
+                    val entry = getLibraryEntries.getByMedia(call.authenticatedUserId(), call.parameters["mediaId"].toUuid("mediaId"))
+                    call.respond(entry.toResponse())
+                }
+
                 post {
                     val request = call.receive<AddLibraryEntryRequest>()
                     val entry =

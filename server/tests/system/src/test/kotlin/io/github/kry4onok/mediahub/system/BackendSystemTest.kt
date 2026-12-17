@@ -43,6 +43,8 @@ class BackendSystemTest {
         assertEquals("PLANNED", created.text("status"))
         assertEquals(0, created.number("progress"))
         val id = created.text("id")
+        assertEquals(id, request("GET", "/api/v1/library/items/$id", token = token).expect(200).obj.text("id"))
+        assertEquals(id, request("GET", "/api/v1/library/items/by-media/$media", token = token).expect(200).obj.text("id"))
         var entry =
             request(
                 "PATCH",
@@ -59,6 +61,11 @@ class BackendSystemTest {
         awaitRating(media, null, 0)
         request("POST", "/api/v1/library/items", body("mediaId" to media), token).expect(409)
         request("DELETE", "/api/v1/library/items/$id", token = token).expect(204)
+        assertEquals("library_entry_not_found", request("GET", "/api/v1/library/items/$id", token = token).expect(404).obj.text("code"))
+        assertEquals(
+            "library_entry_not_found",
+            request("GET", "/api/v1/library/items/by-media/$media", token = token).expect(404).obj.text("code"),
+        )
         assertTrue(
             request("GET", "/api/v1/library/items", token = token)
                 .expect(200)
@@ -81,6 +88,8 @@ class BackendSystemTest {
         val id = request("POST", "/api/v1/library/items", body("mediaId" to media), token).expect(201).obj.text("id")
         request("PATCH", "/api/v1/library/items/$id", body("version" to 0, "progress" to 2), other).expect(404)
         request("DELETE", "/api/v1/library/items/$id", token = other).expect(404)
+        request("GET", "/api/v1/library/items/$id", token = other).expect(404)
+        request("GET", "/api/v1/library/items/by-media/$media", token = other).expect(404)
         request("PATCH", "/api/v1/library/items/$id", body("version" to 0, "progress" to 1), token).expect(200)
         request("PATCH", "/api/v1/library/items/$id", body("version" to 0, "progress" to 2), token).expect(409)
         request("PATCH", "/api/v1/library/items/$id", body("version" to 1, "progress" to 13), token).expect(400)
