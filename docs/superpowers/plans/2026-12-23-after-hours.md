@@ -32,9 +32,9 @@
 ### Task 2: Independent persistent favorites API
 **Files:** server/features/library/.../{domain/Favorite.kt,port/FavoriteRepository.kt,application/ManageFavorites.kt,api/FavoriteRoutes.kt,infrastructure/persistence/JdbcFavoriteRepository.kt}; migration library/V5__favorites.sql; server/services/library/.../Main.kt; matching tests.
 **Interfaces:** Favorite(userId,mediaId,createdAt); repository get/set/remove/list user scoped; idempotent PUT/DELETE /api/v1/library/favorites/{mediaId}, GET exact and paginated list. JWT user is authoritative; adding verifies media via existing MediaLookup.
-- [ ] RED tests: owner isolation, idempotency, absent media rejection, list boundaries, deleting progress preserves favorite, schema uniqueness and persistence; expect absent implementation failures.
-- [ ] Implement port/use case/JDBC migration/routes, wire service and document OpenAPI.
-- [ ] Run server ktlintCheck test integrationTest; expect green including old business scenarios. Commit.
+- [x] RED tests: owner isolation, idempotency, absent media rejection, list boundaries, deleting progress preserves favorite, schema uniqueness and persistence; expect absent implementation failures.
+- [x] Implement port/use case/JDBC migration/routes, wire service and document OpenAPI.
+- [x] Run server ktlintCheck test integrationTest; expect green including old business scenarios. Commit.
 
 ### Task 3: Favorites and safe quick progress in shared client
 **Files:** client core/network DTOs/ApiClient, feature/library repositories/ViewModels/screens, feature/catalog detail, App.kt; common tests.

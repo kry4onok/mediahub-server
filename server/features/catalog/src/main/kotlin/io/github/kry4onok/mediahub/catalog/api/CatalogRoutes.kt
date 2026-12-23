@@ -83,7 +83,7 @@ private fun String?.toUuidParameter(name: String): UUID =
     this?.let { value -> runCatching { UUID.fromString(value) }.getOrNull() }
         ?: throw InvalidMediaItemException("$name must be a UUID")
 
-private fun MediaItem.toResponse(): MediaItemResponse =
+internal fun MediaItem.toResponse(): MediaItemResponse =
     MediaItemResponse(
         id = id.toString(),
         provider = provider.name,
@@ -108,7 +108,7 @@ private data class CreateMediaItemRequest(
 )
 
 @Serializable
-private data class MediaItemResponse(
+internal data class MediaItemResponse(
     val id: String,
     val provider: String,
     val externalId: String,

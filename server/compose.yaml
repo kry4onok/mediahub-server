@@ -102,6 +102,7 @@ services:
     environment:
       <<: *environment
       DATABASE_URL: jdbc:postgresql://postgres:5432/catalog
+      TMDB_ACCESS_TOKEN: ${TMDB_ACCESS_TOKEN:-}
       DATABASE_USER: catalog
       DATABASE_PASSWORD: ${CATALOG_DATABASE_PASSWORD:?Run scripts/init-env.sh}
 

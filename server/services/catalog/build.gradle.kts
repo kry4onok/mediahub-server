@@ -6,6 +6,10 @@ plugins {
 kotlin { jvmToolchain(21) }
 application { mainClass.set("io.github.kry4onok.mediahub.catalog.service.MainKt") }
 dependencies {
+    implementation(project(":integrations:anilist"))
+    implementation(project(":integrations:tmdb"))
+    implementation(libs.ktor.client.core)
+    implementation(libs.ktor.client.cio)
     implementation(project(":platform:messaging"))
     implementation(project(":features:catalog"))
     implementation(project(":platform:runtime"))

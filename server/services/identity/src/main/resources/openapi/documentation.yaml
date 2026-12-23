@@ -17,6 +17,46 @@ tags:
   - name: Health
     description: Проверка доступности
 paths:
+  /api/v1/catalog/external/{provider}:
+    parameters:
+      - {name: provider, in: path, required: true, schema: {type: string, enum: [ANILIST, TMDB]}}
+      - {name: type, in: query, required: true, schema: {type: string, enum: [ANIME, MOVIE, SERIES]}}
+    get:
+      tags: [Catalog]
+      summary: Поиск в реальном внешнем каталоге (до 20 результатов)
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: query, in: query, required: true, schema: {type: string, minLength: 2, maxLength: 100}}
+      responses:
+        '200':
+          description: Метаданные источника, неизвестный объём остаётся null
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/ExternalMedia'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+        '504': {$ref: '#/components/responses/Timeout'}
+  /api/v1/catalog/external/{provider}/{externalId}/import:
+    parameters:
+      - {name: provider, in: path, required: true, schema: {type: string, enum: [ANILIST, TMDB]}}
+      - {name: externalId, in: path, required: true, schema: {type: string, maxLength: 100}}
+      - {name: type, in: query, required: true, schema: {type: string, enum: [ANIME, MOVIE, SERIES]}}
+    post:
+      tags: [Catalog]
+      summary: Импорт по ссылке источника, повтор возвращает существующую запись
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Сохранённое произведение
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaItem'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+        '504': {$ref: '#/components/responses/Timeout'}
   /api/v1/library/favorites:
     get:
       tags: [Library]
@@ -460,6 +500,16 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/ApiError'}
   schemas:
+    ExternalMedia:
+      type: object
+      required: [provider, externalId, type, title]
+      properties:
+        provider: {type: string, enum: [ANILIST, TMDB]}
+        externalId: {type: string}
+        type: {type: string, enum: [ANIME, MOVIE, SERIES]}
+        title: {type: string}
+        totalUnits: {type: integer, nullable: true}
+        externalRating: {type: number, nullable: true, minimum: 0, maximum: 10}
     Favorite:
       type: object
       required: [mediaId, favorite]

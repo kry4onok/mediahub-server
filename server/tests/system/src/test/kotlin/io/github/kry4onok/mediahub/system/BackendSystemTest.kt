@@ -33,6 +33,28 @@ class BackendSystemTest {
     }
 
     @Test
+    fun `favorites persist independently and external routes enforce authentication`() {
+        val token = account()
+        val other = account()
+        val media = media(token)
+        val favorite = "/api/v1/library/favorites/$media"
+        request("PUT", favorite).expect(401)
+        repeat(2) { request("PUT", favorite, token = token).expect(200) }
+        assertEquals("true", request("GET", favorite, token = token).expect(200).obj.text("favorite"))
+        assertEquals("false", request("GET", favorite, token = other).expect(200).obj.text("favorite"))
+        request("DELETE", favorite, token = other).expect(204)
+        val entry = request("POST", "/api/v1/library/items", body("mediaId" to media), token).expect(201).obj.text("id")
+        request("DELETE", "/api/v1/library/items/$entry", token = token).expect(204)
+        assertEquals("true", request("GET", favorite, token = token).expect(200).obj.text("favorite"))
+        val list = request("GET", "/api/v1/library/favorites", token = token).expect(200).json.jsonArray
+        assertEquals(media, list.single().jsonObject.text("mediaId"))
+        repeat(2) { request("DELETE", favorite, token = token).expect(204) }
+        assertEquals("false", request("GET", favorite, token = token).expect(200).obj.text("favorite"))
+        request("GET", "/api/v1/catalog/external/ANILIST?query=Cowboy&type=ANIME").expect(401)
+        request("GET", "/api/v1/catalog/external/INVALID?query=Cowboy&type=ANIME", token = token).expect(400)
+    }
+
+    @Test
     fun `account catalog library progress and asynchronous rating work end to end`() {
         val token = account()
         request("GET", "/api/v1/identity/me", token = token).expect(200)
