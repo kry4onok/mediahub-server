@@ -69,6 +69,28 @@ class JpaLibraryRepositoryIntegrationTest {
     }
 
     @Test
+    fun favoritesPersistIdempotentlyUnderConcurrencyAndSurviveProgressDeletion(): Unit =
+        runBlocking {
+            val entry = freshEntry()
+            repository.create(entry)
+            val favorites = JdbcFavoriteRepository(dataSource)
+            val favorite =
+                io.github.kry4onok.mediahub.library.domain
+                    .Favorite(entry.userId, entry.mediaId, Instant.now())
+            coroutineScope { (1..8).map { async(Dispatchers.IO) { favorites.put(favorite) } }.forEach { it.await() } }
+            assertEquals(1, favorites.list(entry.userId, 20, 0).size)
+            assertNull(favorites.find(UUID.randomUUID(), entry.mediaId))
+            repository.delete(entry.id, entry.userId)
+            val reopened = JdbcFavoriteRepository(dataSource)
+            assertEquals(entry.mediaId, reopened.find(entry.userId, entry.mediaId)?.mediaId)
+            reopened.remove(UUID.randomUUID(), entry.mediaId)
+            assertEquals(1, reopened.list(entry.userId, 20, 0).size)
+            reopened.remove(entry.userId, entry.mediaId)
+            reopened.remove(entry.userId, entry.mediaId)
+            assertNull(reopened.find(entry.userId, entry.mediaId))
+        }
+
+    @Test
     fun `create update filter and delete library entry`(): Unit =
         runBlocking {
             val entry =
