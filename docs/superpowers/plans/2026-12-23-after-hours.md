@@ -39,22 +39,22 @@
 ### Task 3: Favorites and safe quick progress in shared client
 **Files:** client core/network DTOs/ApiClient, feature/library repositories/ViewModels/screens, feature/catalog detail, App.kt; common tests.
 **Interfaces:** typed favorite GET/PUT/DELETE/list with exact reconciliation; explicit pending/uncertain states. Quick progress uses EntryUpdateRequest(version,progress), GET before retry and clamps only valid increment.
-- [ ] RED tests for double tap, favorites surviving restart/library deletion, failed filter refresh, stale session result, lost response and 409 quick progress.
-- [ ] Implement hearts, favorite collection/filter, continue-watching section and +1 episode (film completion separately); start on collection and preserve navigation/filter state.
-- [ ] Verify whole common suite, style, APK, Native compilation; expect green. Commit client.
+- [x] RED tests for double tap, favorites surviving restart/library deletion, failed filter refresh, stale session result, lost response and 409 quick progress.
+- [x] Implement hearts, favorite collection/filter, continue-watching section and +1 episode (film completion separately); start on collection and preserve navigation/filter state.
+- [x] Verify whole common suite, style, APK, Native compilation; expect green. Commit client.
 
 ### Task 4: Real external catalog adapters
 **Files:** server/integrations/{anilist,tmdb}/src/...; catalog application port/import use case/routes/service wiring; migration for nullable external artwork/summary if used; client external search/import state/UI; tests.
 **Interfaces:** ExternalCatalog.search(query,type,limit) and fetch(externalId); normalized provider/media metadata, server-configured TMDB credentials, bounded timeout, no replay of imports without unique-reference read.
-- [ ] RED contract/use-case tests: movie units 1, missing episodes/type mismatch, unavailable upstream, missing key, duplicate imports, malformed ratings/artwork and ownership/auth.
-- [ ] Implement actual HTTPS adapters, authenticated search/import API, visible client loading/error and exact deduplication. Never store key in repository.
-- [ ] Run unit/integration plus live AniList and configured TMDB smoke; record missing configuration as unresolved, not mocked success. Commit.
+- [x] RED contract/use-case tests: movie units 1, missing episodes/type mismatch, unavailable upstream, missing key, duplicate imports, malformed ratings/artwork and ownership/auth.
+- [x] Implement actual HTTPS adapters, authenticated search/import API, visible client loading/error and exact deduplication. Never store key in repository.
+- [x] Run unit/integration plus live AniList and configured TMDB smoke; record missing configuration as unresolved, not mocked success. Commit.
 
 ### Task 5: Native UI and backend E2E verification
 **Files:** client/iosApp/MediaHubUITests, repeatable Android UI driver/scripts, client/screens, client/USE_CASES.md, docs/verification; server system tests and OpenAPI.
 **Interfaces:** real apps -> REST edge -> services/gRPC -> PostgreSQL/outbox -> Kafka -> catalog projection; isolated fixtures only.
-- [ ] Build/install real APK and iOS app; run host, Native Keychain and Android Keystore suites.
-- [ ] On both platforms exercise all navigation buttons, auth/restore/logout, all type/status/rating/favorite filters/reset, add, +1, status/rating/clear, favorites/reload/remove, delete/cancel, errors/409/drafts/server switch, keyboard and large font.
-- [ ] Measure outbox drain, consumer lag and DLQ offset delta around real rating/delete workflows; run isolated complete system tests including dependency outage and poison-event DLQ handling.
-- [ ] Export/inspect actual screenshots and update verification matrix with actual pass/failure/configuration limitations.
-- [ ] One independent whole-change review authorized by executing-plans, regrade findings and fix Important/Critical with regressions; no per-task agents. Publish child first and parent exact pin on approved features branches after verification, retain worktree.
+- [x] Build/install real APK and iOS app; run host, Native Keychain and Android Keystore suites.
+- [x] On both platforms exercise all navigation buttons, auth/restore/logout, all type/status/rating/favorite filters/reset, add, +1, status/rating/clear, favorites/reload/remove, delete/cancel, errors/409/drafts/server switch, keyboard and large font.
+- [x] Measure outbox drain, consumer lag and DLQ offset delta around real rating/delete workflows; run isolated complete system tests including dependency outage and poison-event DLQ handling.
+- [x] Export/inspect actual screenshots and update verification matrix with actual pass/failure/configuration limitations.
+- [x] One independent whole-change review completed: 0 Critical, 5 Important fixed with RED→GREEN regressions, 6 Minor documented. Native Android/iOS and fresh system verification passed. Child published first at `910d0c2`; parent pins that exact available revision on the approved features branch. Retain worktree; verify recursive clone after push.
