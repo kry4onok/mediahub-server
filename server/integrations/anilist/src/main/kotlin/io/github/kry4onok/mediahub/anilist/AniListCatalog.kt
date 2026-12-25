@@ -61,7 +61,9 @@ class AniListCatalog(
                 buildJsonObject { put("id", id) },
             )
         val media = data["Media"]?.takeUnless { it is JsonNull } ?: throw ExternalCatalogFailure("provider_not_found")
-        return item(media.jsonObject)
+        val result = item(media.jsonObject)
+        if (result.externalId != id.toString()) throw ExternalCatalogFailure("provider_unavailable")
+        return result
     }
 
     private fun validate(type: MediaType) {

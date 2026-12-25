@@ -7,6 +7,7 @@ import io.github.kry4onok.mediahub.catalog.domain.MediaProvider
 import io.github.kry4onok.mediahub.catalog.domain.MediaType
 import io.github.kry4onok.mediahub.catalog.port.ExternalCatalog
 import io.github.kry4onok.mediahub.catalog.port.ExternalCatalogFailure
+import io.github.kry4onok.mediahub.catalog.port.ExternalMedia
 import io.github.kry4onok.mediahub.catalog.port.MediaRepository
 
 class ImportExternalMedia(
@@ -19,7 +20,10 @@ class ImportExternalMedia(
         provider: MediaProvider,
         query: String,
         type: MediaType,
-    ) = source(provider).search(query, type)
+    ): List<ExternalMedia> {
+        ExternalMediaReference.validateType(provider, type)
+        return source(provider).search(query, type)
+    }
 
     suspend fun importMedia(
         provider: MediaProvider,
@@ -30,33 +34,34 @@ class ImportExternalMedia(
             if (this.type != type) throw InvalidMediaItemException("Media type does not match")
             return this
         }
-        existing(provider, id, type)?.let { return it.checked() }
-        val external = source(provider).fetch(id, type)
-        if (external.type != type || external.provider != provider.name) throw InvalidMediaItemException("Media provider or type mismatch")
+        val reference = ExternalMediaReference.parse(provider, id, type)
+        existing(provider, reference, type)?.let { return it.checked() }
+        val external = source(provider).fetch(reference.id, type)
+        if (external.type != type || external.provider != provider.name) throw ExternalCatalogFailure("provider_unavailable")
+        val returned =
+            try {
+                ExternalMediaReference.parse(provider, external.externalId, type)
+            } catch (_: InvalidMediaItemException) {
+                throw ExternalCatalogFailure("provider_unavailable")
+            }
+        if (returned.id != reference.id) throw ExternalCatalogFailure("provider_unavailable")
         val units = external.totalUnits ?: throw InvalidMediaItemException("The provider has no confirmed episode count yet")
-        existing(provider, external.externalId, type)?.let { return it.checked() }
+        existing(provider, reference, type)?.let { return it.checked() }
         return try {
-            CreateMediaItem(repository).create(provider, external.externalId, type, external.title, units, external.externalRating)
+            CreateMediaItem(repository).create(provider, reference.id, type, external.title, units, external.externalRating)
         } catch (conflict: MediaAlreadyExistsException) {
-            repository.findByExternalReference(provider, external.externalId)?.checked() ?: throw conflict
+            repository.findByExternalReference(provider, reference.id)?.checked() ?: throw conflict
         }
     }
 
     private suspend fun existing(
         provider: MediaProvider,
-        id: String,
+        reference: ExternalMediaReference,
         type: MediaType,
     ): MediaItem? {
-        repository.findByExternalReference(provider, id)?.let { return it }
-        val prefix =
-            when (type) {
-                MediaType.MOVIE -> "movie:"
-                MediaType.SERIES -> "tv:"
-                else -> return null
-            }
-        if (provider != MediaProvider.TMDB || !id.startsWith(prefix)) return null
-        val legacy = id.removePrefix(prefix)
-        if (legacy.toIntOrNull()?.let { it > 0 } != true) return null
-        return repository.findByExternalReference(provider, legacy)?.takeIf { it.type == type }
+        repository.findByExternalReference(provider, reference.id)?.let { return it }
+        return reference.legacyId?.let { legacy ->
+            repository.findByExternalReference(provider, legacy)?.takeIf { it.type == type }
+        }
     }
 }

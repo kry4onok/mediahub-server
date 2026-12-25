@@ -13,6 +13,13 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class AniListCatalogTest {
+    @Test fun `different upstream id is rejected`() =
+        runBlocking {
+            val http = HttpClient(MockEngine { respond("""{"data":{"Media":{"id":2,"title":{"romaji":"Other"},"episodes":12}}}""") })
+            assertFailsWith<ExternalCatalogFailure> { AniListCatalog(http).fetch("1", MediaType.ANIME) }
+            http.close()
+        }
+
     @Test fun `malformed upstream identity is a typed provider failure`() =
         runBlocking {
             val http = HttpClient(MockEngine { respond("""{"data":{"Media":{"title":{"romaji":"Title"},"episodes":12}}}""") })

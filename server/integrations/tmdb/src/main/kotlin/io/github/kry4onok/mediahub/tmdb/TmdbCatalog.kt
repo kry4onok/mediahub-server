@@ -47,7 +47,9 @@ class TmdbCatalog(
         val id =
             externalId.removePrefix("$kind:").toIntOrNull()?.takeIf { it > 0 }
                 ?: throw InvalidMediaItemException("Invalid TMDB id")
-        return item(request("$kind/$id"), type, true)
+        val result = item(request("$kind/$id"), type, true)
+        if (result.externalId != "$kind:$id") throw ExternalCatalogFailure("provider_unavailable")
+        return result
     }
 
     private fun kind(type: MediaType) =

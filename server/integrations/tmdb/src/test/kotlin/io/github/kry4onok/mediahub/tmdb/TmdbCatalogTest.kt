@@ -11,6 +11,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class TmdbCatalogTest {
+    @Test fun `different upstream id is rejected`() =
+        runBlocking {
+            val http = HttpClient(MockEngine { respond("""{"id":2,"title":"Other"}""") })
+            assertFailsWith<ExternalCatalogFailure> { TmdbCatalog(http, "token").fetch("movie:1", MediaType.MOVIE) }
+            http.close()
+        }
+
     @Test fun `malformed upstream identity is a typed provider failure`() =
         runBlocking {
             val http = HttpClient(MockEngine { respond("""{"title":"Title"}""") })
