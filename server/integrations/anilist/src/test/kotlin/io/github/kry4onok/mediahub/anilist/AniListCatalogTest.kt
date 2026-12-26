@@ -13,6 +13,48 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class AniListCatalogTest {
+    @Test fun `malformed search envelopes are typed provider failures`() =
+        runBlocking {
+            for (body in listOf(
+                """{"data":{}}""",
+                """{"data":{"Page":null}}""",
+                """{"data":{"Page":{"media":{}}}}""",
+                """{"data":{"Page":{"media":[null]}}}""",
+            )) {
+                val http = HttpClient(MockEngine { respond(body) })
+                try {
+                    val failure = assertFailsWith<ExternalCatalogFailure> { AniListCatalog(http).search("Title", MediaType.ANIME) }
+                    assertEquals("provider_unavailable", failure.code)
+                } finally {
+                    http.close()
+                }
+            }
+        }
+
+    @Test fun `search caps upstream pages locally`() =
+        runBlocking {
+            val media = (1..25).joinToString(",") { """{"id":$it,"title":{"romaji":"Title $it"},"episodes":12}""" }
+            val http = HttpClient(MockEngine { respond("""{"data":{"Page":{"media":[$media]}}}""") })
+            try {
+                assertEquals(20, AniListCatalog(http).search("Title", MediaType.ANIME).size)
+            } finally {
+                http.close()
+            }
+        }
+
+    @Test fun `invalid optional ratings never escape valid range`() =
+        runBlocking {
+            for (score in listOf("-1", "101", "\"broken\"", "null")) {
+                val body = """{"data":{"Media":{"id":1,"title":{"romaji":"Title"},"episodes":12,"averageScore":$score}}}"""
+                val http = HttpClient(MockEngine { respond(body) })
+                try {
+                    assertEquals(null, AniListCatalog(http).fetch("1", MediaType.ANIME).externalRating)
+                } finally {
+                    http.close()
+                }
+            }
+        }
+
     @Test fun `different upstream id is rejected`() =
         runBlocking {
             val http = HttpClient(MockEngine { respond("""{"data":{"Media":{"id":2,"title":{"romaji":"Other"},"episodes":12}}}""") })

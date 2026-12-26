@@ -16,6 +16,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -41,12 +42,17 @@ class AniListCatalog(
                 "query (\$search: String!) { Page(perPage: 20) { media(search: \$search, type: ANIME, isAdult: false) { $fields } } }",
                 buildJsonObject { put("search", query.trim()) },
             )
-        return data
-            .getValue("Page")
-            .jsonObject
-            .getValue("media")
-            .jsonArray
-            .map { item(it.jsonObject) }
+        return try {
+            data
+                .getValue("Page")
+                .jsonObject
+                .getValue("media")
+                .jsonArray
+                .take(20)
+                .map(::item)
+        } catch (_: Exception) {
+            throw ExternalCatalogFailure("provider_unavailable")
+        }
     }
 
     override suspend fun fetch(
@@ -61,7 +67,7 @@ class AniListCatalog(
                 buildJsonObject { put("id", id) },
             )
         val media = data["Media"]?.takeUnless { it is JsonNull } ?: throw ExternalCatalogFailure("provider_not_found")
-        val result = item(media.jsonObject)
+        val result = item(media)
         if (result.externalId != id.toString()) throw ExternalCatalogFailure("provider_unavailable")
         return result
     }
@@ -101,8 +107,9 @@ class AniListCatalog(
             throw ExternalCatalogFailure("provider_unavailable")
         }
 
-    private fun item(json: JsonObject): ExternalMedia =
+    private fun item(element: JsonElement): ExternalMedia =
         try {
+            val json = element.jsonObject
             val id =
                 json["id"]?.jsonPrimitive?.intOrNull?.takeIf { it > 0 }
                     ?: throw ExternalCatalogFailure("provider_unavailable")

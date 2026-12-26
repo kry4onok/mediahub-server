@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
@@ -32,11 +33,16 @@ class TmdbCatalog(
     ): List<ExternalMedia> {
         val kind = kind(type)
         if (query.trim().length !in 2..100) throw InvalidMediaItemException("Search must contain 2 to 100 characters")
-        return request("search/$kind", query.trim())
-            .getValue("results")
-            .jsonArray
-            .take(20)
-            .map { item(it.jsonObject, type, false) }
+        val data = request("search/$kind", query.trim())
+        return try {
+            data
+                .getValue("results")
+                .jsonArray
+                .take(20)
+                .map { item(it, type, false) }
+        } catch (_: Exception) {
+            throw ExternalCatalogFailure("provider_unavailable")
+        }
     }
 
     override suspend fun fetch(
@@ -90,11 +96,12 @@ class TmdbCatalog(
     }
 
     private fun item(
-        json: JsonObject,
+        element: JsonElement,
         type: MediaType,
         details: Boolean,
     ): ExternalMedia =
         try {
+            val json = element.jsonObject
             val id =
                 json["id"]?.jsonPrimitive?.intOrNull?.takeIf { it > 0 }
                     ?: throw ExternalCatalogFailure("provider_unavailable")

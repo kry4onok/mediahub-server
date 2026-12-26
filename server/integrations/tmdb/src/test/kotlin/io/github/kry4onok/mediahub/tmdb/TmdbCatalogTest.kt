@@ -11,6 +11,37 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class TmdbCatalogTest {
+    @Test fun `malformed search envelopes are typed provider failures`() =
+        runBlocking {
+            for (body in listOf(
+                """{}""",
+                """{"results":null}""",
+                """{"results":{}}""",
+                """{"results":[null]}""",
+            )) {
+                val http = HttpClient(MockEngine { respond(body) })
+                try {
+                    val failure = assertFailsWith<ExternalCatalogFailure> { TmdbCatalog(http, "token").search("Title", MediaType.MOVIE) }
+                    assertEquals("provider_unavailable", failure.code)
+                } finally {
+                    http.close()
+                }
+            }
+        }
+
+    @Test fun `invalid optional ratings never escape valid range`() =
+        runBlocking {
+            for (score in listOf("-1", "101", "\"broken\"", "null")) {
+                val body = """{"id":1,"title":"Title","vote_average":$score}"""
+                val http = HttpClient(MockEngine { respond(body) })
+                try {
+                    assertEquals(null, TmdbCatalog(http, "token").fetch("1", MediaType.MOVIE).externalRating)
+                } finally {
+                    http.close()
+                }
+            }
+        }
+
     @Test fun `different upstream id is rejected`() =
         runBlocking {
             val http = HttpClient(MockEngine { respond("""{"id":2,"title":"Other"}""") })

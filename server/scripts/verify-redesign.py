@@ -33,6 +33,48 @@ def metrics():
     return dict(dlq=dlq.splitlines(), consumer=lag.splitlines(), outbox_pending=pending)
 
 
+def all_catalog(api):
+    items=[]
+    offset=0
+    while True:
+        page=api('GET','/api/v1/catalog/items?limit=100&offset='+str(offset))
+        items.extend(page)
+        if len(page)<100: return items
+        offset+=len(page)
+
+
+def verify_fresh_tmdb(api, token):
+    """Prove upstream detail + persistence using previously absent movie and TV references."""
+    report={}
+    for media_type,queries in [('MOVIE',['Dune','The Matrix','Arrival']),('SERIES',['Dark','Severance','The Expanse'])]:
+        before=all_catalog(api)
+        known={(m['provider'],m['type'],m['externalId'].split(':')[-1]) for m in before}
+        candidate=None
+        for query in queries:
+            results=api('GET','/api/v1/catalog/external/TMDB?'+urllib.parse.urlencode(dict(query=query,type=media_type)),token=token)
+            candidate=next((m for m in results if ('TMDB',media_type,m['externalId'].split(':')[-1]) not in known),None)
+            if candidate is not None: break
+        assert candidate is not None,'No previously absent TMDB candidate; no fresh-import success claimed'
+        started=datetime.datetime.now(datetime.timezone.utc)
+        path='/api/v1/catalog/external/TMDB/'+urllib.parse.quote(candidate['externalId'],safe='')+'/import?type='+media_type
+        imported=api('POST',path,token=token)
+        assert imported['id'] not in {m['id'] for m in before}
+        created=datetime.datetime.fromisoformat(imported['createdAt'].replace('Z','+00:00'))
+        assert created>=started,'TMDB import reused an older cached record'
+        persisted=api('GET','/api/v1/catalog/items/'+imported['id'])
+        assert persisted['provider']=='TMDB' and persisted['type']==media_type
+        assert persisted['externalId'].split(':')[-1]==candidate['externalId'].split(':')[-1]
+        assert persisted['totalUnits']==1 if media_type=='MOVIE' else persisted['totalUnits']>0
+        assert persisted['title']==imported['title'] and persisted['totalUnits']==imported['totalUnits']
+        assert api('POST',path,token=token)['id']==imported['id']
+        reference=('TMDB',media_type,persisted['externalId'].split(':')[-1])
+        assert sum((m['provider'],m['type'],m['externalId'].split(':')[-1])==reference for m in all_catalog(api))==1
+        report[media_type]=dict(id=imported['id'],externalId=persisted['externalId'],title=persisted['title'],
+                                totalUnits=persisted['totalUnits'],createdAt=persisted['createdAt'],
+                                search=True,fresh_detail_import=True,persisted_reload=True,repeat_idempotent=True)
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
@@ -76,11 +118,8 @@ def main():
     # Missing TMDB credentials is recorded, never represented as live-provider success.
     tmdb_configured = command('exec', '-T', 'catalog', 'sh', '-c', 'test -n "$TMDB_ACCESS_TOKEN" && echo yes || echo no') == 'yes'
     if tmdb_configured:
-        results = api('GET', '/api/v1/catalog/external/TMDB?query=Interstellar&type=MOVIE', token=token)
-        movie = results[0]
-        imported = api('POST', '/api/v1/catalog/external/TMDB/' + urllib.parse.quote(movie['externalId'], safe='') + '/import?type=MOVIE', token=token)
-        assert imported['totalUnits'] == 1
-        report['live_tmdb'] = 'passed'
+        report['tmdb_fresh_imports'] = verify_fresh_tmdb(api, token)
+        report['live_tmdb'] = 'passed: fresh movie and series detail/import/persistence'
     else:
         result = api('GET', '/api/v1/catalog/external/TMDB?query=Interstellar&type=MOVIE', token=token, expected=503)
         assert result['code'] == 'provider_not_configured'
